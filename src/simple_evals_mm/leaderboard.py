@@ -21,6 +21,10 @@ one or more jobs, one job per dataset:
             allow_refs: {livecodebench: release_v5} # a non-default `-d name@ref` accepted for this dataset
             subsets: {hle_diamond: hle_diamond_text} # a text-only model: the column shows its text-only version
                                                      # (marked, never in an aggregate)
+            exclude: {mechaja_v2_mini: "why"}        # a dataset of the job not shown (refused with this reason)
+
+A finding of `sem jobs compare` reviewed by hand goes under the spec's `comparability_reviewed` ({match: a substring of
+the finding, note: why it does not matter, dataset: optional, only that column}).
 
 A job is a name under jobs_dir, or a path (with a "/"; relative to the spec file). For every (setting, dataset) the
 build checks the job (`sem job check` plus the rules below) and refuses the dataset with the reason when one fails;
@@ -175,6 +179,12 @@ def load_spec(path: str) -> dict:
             unknown = sorted(set(s.get("datasets") or {}) - set(tasks))
             if unknown:
                 raise SpecError(f"{path}: {m['key']} ({s['label']}): datasets not in `tasks`: {unknown}")
+            ex = s.get("exclude") or {}
+            if not isinstance(ex, dict) or not all(isinstance(r, str) and r for r in ex.values()):
+                raise SpecError(f"{path}: {m['key']} ({s['label']}): `exclude` maps datasets to the reason (text)")
+            unknown = sorted(set(ex) - set(tasks))
+            if unknown:
+                raise SpecError(f"{path}: {m['key']} ({s['label']}): excluded datasets not in `tasks`: {unknown}")
     for b in spec.get("benchmarks") or []:
         missing = sorted(set(b.get("tasks") or []) - set(tasks))
         if missing:
@@ -657,7 +667,9 @@ def build(spec_path: str, jobs_dir: str | None = None, repo: str | None = None, 
             tasks, refused, jobs = {}, {}, {}
             for name in [k for k in task_keys if k in plan]:
                 v, ds = view(plan[name]), full[name][1]
-                reasons = dataset_reasons(v, ds, (s.get("allow_refs") or {}).get(name))
+                excluded = (s.get("exclude") or {}).get(name)
+                reasons = ([f"excluded by the leaderboard spec: {excluded}"] if excluded
+                           else dataset_reasons(v, ds, (s.get("allow_refs") or {}).get(name)))
                 if m.get("model") and v.cfg and v.cfg.get("model") != m["model"]:
                     reasons.append(f"job model {v.cfg.get('model')} is not the row's model {m['model']}")
                 if s.get("effort") is not None and v.cfg and v.cfg.get("effort") != s["effort"]:
@@ -796,7 +808,8 @@ def column_comparability(columns: dict[str, list[str]], reviewed: list[dict], re
     for name in names:
         d = compare.compare(columns[name], datasets=[name], repo=repo, changed=changed)["datasets"][name]
         findings = [n for n in d["notes"] if not n.startswith(" ")]  # marked: ✗ / ? / ↻
-        done = [n for n in findings if any(r.get("match") and r["match"] in n for r in reviewed)]
+        done = [n for n in findings if any(r.get("match") and r["match"] in n and r.get("dataset", name) == name
+                                           for r in reviewed)]
         open_ = [n for n in findings if n not in done]
         of_mark = {m: st for st, m in compare.MARK.items()}
         status = max((of_mark[n[0]] for n in open_), key=compare.RANK.__getitem__, default="ok")

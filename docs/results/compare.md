@@ -40,7 +40,11 @@ Examples:
 | the dataset's prompt template changed | ✗ (the prompts sent differ) |
 | a dataset arg such as LiveCodeBench's date window | ✗ (other tasks); the same window given explicitly or by default is ✓ |
 
-`sem site build` runs the same check on every leaderboard column.
+`sem site build` runs the same check on every leaderboard column. A finding checked by hand goes under
+`comparability_reviewed` in `site/leaderboard.yaml`: `match` (a substring of the finding), `note` (why it does not
+matter) and, optionally, `dataset` (only that column). A dataset whose prompts depend on the model's own answers
+(a follow-up turn sent only after some answers, or a step that quotes the model's earlier code) shows ✗ for the
+prompts and needs such a review: check that the turns the model did not shape are identical.
 
 ## Across versions
 

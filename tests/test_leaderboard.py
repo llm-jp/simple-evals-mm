@@ -254,6 +254,16 @@ def test_allow_refs_accepts_a_recorded_ref(lb):
     assert leaderboard.dataset_reasons(view, "arith", allow_ref="v2") == []
 
 
+def test_exclude_refuses_a_dataset_of_the_job_with_the_reason(lb):
+    """A setting's `exclude` leaves out a dataset its job holds: refused with the spec's reason, not shown."""
+    _clean(lb)
+    data, report = lb["build"](lb["spec"]([{"label": "a", "job": "j", "exclude": {"arith": "an older task set"}}]))
+    assert _refused(report) == ["excluded by the leaderboard spec: an older task set"]
+    assert data["models"] == [] or "arith" not in data["models"][0]["max"]["tasks"]
+    with pytest.raises(leaderboard.SpecError, match="excluded datasets not in `tasks`"):
+        leaderboard.load_spec(lb["spec"]([{"label": "a", "job": "j", "exclude": {"other": "x"}}]))
+
+
 def test_cli_build_writes_loadable_data_js(lb, tmp_path, capsys):
     _clean(lb)
     out = tmp_path / "site" / "data.js"
@@ -405,6 +415,12 @@ def test_column_comparability_and_reviewed_findings(monkeypatch):
     assert set(out) == {"a", "b"}  # one job: nothing to compare
     assert out["a"] == {"status": "ok", "notes": [], "reviewed": [notes["a"][0]]}
     assert out["b"]["status"] == "different" and out["b"]["notes"] == notes["b"]
+    # a review scoped to one column (`dataset`) leaves the same finding open in the other columns
+    notes["a"] = [notes["b"][0]]
+    out = leaderboard.column_comparability({"a": ["j1", "j2"], "b": ["j1", "j3"]},
+                                           [{"match": "tasks were sent different prompts", "dataset": "a", "note": "x"}],
+                                           ".")
+    assert out["a"]["status"] == "ok" and out["b"]["status"] == "different"
 
 
 def test_corpus_level_datasets():
