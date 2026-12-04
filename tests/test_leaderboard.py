@@ -453,3 +453,113 @@ def test_subset_column_is_marked_and_left_out_of_aggregates(lb):
     assert lvl["benchmarks"].get("Overall") is None  # a subset never counts in an aggregate
     assert leaderboard.setting_plan(leaderboard.load_spec(p), {"job": "t", "subsets": {"arith": "arith2"}}, s["jobs"],
                                os.path.dirname(p)) == {"arith": ("t", "arith2")}
+
+
+# ---------------------------------------------------------------- SEM-ECI / Overall membership
+def _spec_doc(tasks, **extra):
+    return {"tasks": {k: {"label": k, **v} for k, v in tasks.items()}, **extra}
+
+
+def test_eci_keys_are_checked(tmp_path):
+    def load(tasks, **extra):
+        p = tmp_path / "s.yaml"
+        p.write_text(json.dumps(_spec_doc(tasks, **extra)))
+        return leaderboard.load_spec(str(p))
+
+    assert load({"gpqa": {}, "aime26": {"eci": False, "eci_reason": "r"}})
+    with pytest.raises(leaderboard.SpecError, match="eci_reason"):
+        load({"gpqa": {"eci": False}})
+    with pytest.raises(leaderboard.SpecError, match="eci_reason"):
+        load({"gpqa": {"overall": False}})
+    with pytest.raises(leaderboard.SpecError, match="must be a bool"):
+        load({"gpqa": {"eci": "no", "eci_reason": "r"}})
+    with pytest.raises(leaderboard.SpecError, match="not causes counted as 0"):
+        load({"gpqa": {"eci_missing": ["provider_failed"]}})  # excluded already: nothing to treat as missing
+    assert load({"gpqa": {"eci_missing": ["context_overflow"], "eci_metric": "accuracy"}})
+    with pytest.raises(leaderboard.SpecError, match="sem_eci"):
+        load({"gpqa": {}}, sem_eci={"anchors": ["a"]})
+
+
+def test_eci_status_rules_and_breadth_gate():
+    spec = _spec_doc({"a": {}, "b": {}, "safety": {"eci": False, "eci_reason": "a safety measure"},
+                      "side": {"overall": False, "eci_reason": "not in Overall"}},
+                     sem_eci={"anchors": ["hi__max", "lo__x"], "min_settings": 3})
+    every = {"hi__max", "lo__x", "m__low"}
+    st = leaderboard.eci_status(spec, {"a": every, "b": {"hi__max", "m__low", "n__x"}, "safety": every, "side": every})
+    assert st["a"] == {"eci": True, "overall": True, "reason": None}
+    # b: three settings but not the low anchor -> held back from both, with the reason
+    assert st["b"]["eci"] is False and st["b"]["overall"] is False and "not on lo__x" in st["b"]["reason"]
+    assert st["safety"] == {"eci": False, "overall": False, "reason": "a safety measure"}  # overall follows eci
+    assert st["side"] == {"eci": True, "overall": False, "reason": "not in Overall"}
+    # too few settings; no gate without sem_eci
+    assert "run on 2 setting(s)" in leaderboard.eci_status(spec, {"a": {"hi__max", "lo__x"}})["a"]["reason"]
+    assert leaderboard.eci_status(_spec_doc({"a": {}}), {})["a"]["eci"] is True
+
+
+def test_eci_value_per_trial():
+    from simple_evals_mm.models import VerifierResult
+    from simple_evals_mm.tasks.aa_omniscience import AAOmniscience
+
+    rule = leaderboard.eci_rule({"eci_missing": ["context_overflow"]})
+    assert leaderboard.eci_value(VerifierResult("t", 1.0), rule, None) == 1.0
+    assert leaderboard.eci_value(VerifierResult("t", 0.0, cause="context_overflow"), rule, None) is None
+    assert leaderboard.eci_value(VerifierResult("t", 0.0, cause="refused"), rule, None) == 0.0
+    assert leaderboard.eci_value(VerifierResult("t", None, cause="provider_failed"), rule, None) is None
+    # a sub-score: a component of the dataset's metrics on the trial alone (AA-Omniscience: reward = accuracy,
+    # component "index" = +1 / -1 / 0)
+    ds = AAOmniscience()
+    for grade, idx in (("CORRECT", 1.0), ("INCORRECT", -1.0), ("NOT_ATTEMPTED", 0.0)):
+        r = VerifierResult("t", float(grade == "CORRECT"), details={"grade": grade})
+        assert leaderboard.eci_value(r, leaderboard.eci_rule({"eci_metric": "index"}), ds) == idx
+        assert leaderboard.eci_value(r, leaderboard.eci_rule({"eci_metric": "accuracy"}), ds) == r.reward
+
+
+def test_overall_uses_the_counted_datasets_and_their_eci_score(lb, monkeypatch):
+    s = lb
+    monkeypatch.setattr(Arith, "questions", ["2+2?", "3+3?", "capital of France?", "cut"])
+    assert s["run_lb"]("j", "-k", "2", "-r", "0", datasets="arith,arith2") == 0
+    p = s["spec"]([{"label": "low", "job": "j"}], tasks=("arith", "arith2"))
+    _edit_json(p, lambda d: d["tasks"]["arith"].update(eci_missing=["budget_exhausted"]))
+    data, report = s["build"](p)
+    assert report["refused"] == []
+    c = data["models"][0]["max"]["tasks"]["arith"]
+    # headline: the cut-off trial is 0 (2 of 4); SEM-ECI / Overall: missing (2 of 3)
+    assert c["score"] == pytest.approx(50.0) and c["eci"]["score"] == pytest.approx(200 / 3)
+    assert c["eci"]["missing"] == 2 and c["eci"]["std"] == pytest.approx(0.0)
+    a2 = data["models"][0]["max"]["tasks"]["arith2"]["score"]
+    ov = data["models"][0]["max"]["benchmarks"]["Overall"]["score"]
+    assert ov == pytest.approx((200 / 3 + a2) / 2)
+    assert data["benchmarks"][0]["tasks"] == ["arith", "arith2"]
+    # arith2 out of SEM-ECI: out of Overall, with its reason on the task
+    _edit_json(p, lambda d: d["tasks"]["arith2"].update(eci=False, eci_reason="a policy check"))
+    data, _ = s["build"](p)
+    assert data["benchmarks"][0]["tasks"] == ["arith"]
+    assert data["models"][0]["max"]["benchmarks"]["Overall"]["score"] == pytest.approx(200 / 3)
+    t2 = next(t for t in data["tasks"] if t["key"] == "arith2")
+    assert (t2["eci"], t2["overall"], t2["eci_reason"]) == (False, False, "a policy check")
+    # the breadth gate: one setting is not enough, so nothing counts and there is no Overall
+    _edit_json(p, lambda d: d.update(sem_eci={"anchors": ["m__low", "m__low"], "min_settings": 2}))
+    data, _ = s["build"](p)
+    assert data["benchmarks"][0]["tasks"] == [] and "Overall" not in data["models"][0]["max"]["benchmarks"]
+    assert "run on 1 setting(s)" in data["tasks"][0]["eci_reason"]
+
+
+def test_results_write_the_eci_matrix_of_an_adjusted_dataset(lb, monkeypatch, tmp_path):
+    from simple_evals_mm import results
+
+    s = lb
+    monkeypatch.setattr(Arith, "questions", ["2+2?", "3+3?", "cut"])
+    assert s["run_lb"]("j", "-k", "2", "-r", "0") == 0
+    p = s["spec"]([{"label": "low", "job": "j"}])
+    out = tmp_path / "res"
+    results.build(p, str(out))
+    assert not (out / "eci").exists()  # nothing adjusted: the matrix is SEM-ECI's input
+    _edit_json(p, lambda d: d["tasks"]["arith"].update(eci_missing=["budget_exhausted"]))
+    results.build(p, str(out))
+    mat = json.loads((out / "matrix" / "arith.json").read_text())
+    eci = json.loads((out / "eci" / "arith.json").read_text())
+    by = lambda m: {t: row[0][0] if row[0] else None for t, row in zip(m["tasks"], m["cells"], strict=True)}
+    assert by(mat) == {"2+2?": 1.0, "3+3?": 0.0, "cut": 0.0}
+    assert by(eci) == {"2+2?": 1.0, "3+3?": 0.0, "cut": None}  # the cut-off trials are missing, not 0
+    rows = [r for f in (out / "trials" / "arith" / "s").iterdir() for r in json.loads(f.read_text())["rows"]]
+    assert rows and all("e" not in r for r in rows)

@@ -38,6 +38,7 @@ another version are in its tag on GitHub (`https://github.com/llm-jp/simple-eval
   - [View and analyze results](results/view.md)
   - [Compare results](results/compare.md)
   - [Sharing and leaderboards](results/sharing.md)
+  - [SEM-ECI and Overall](results/sem-eci.md)
 - **Contributing**
   - [Contributing](../CONTRIBUTING.md)
   - [Versioning and releases](versioning.md)
