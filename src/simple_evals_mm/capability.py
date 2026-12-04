@@ -33,6 +33,10 @@ Text-only models are left out of "all" and "multimodal" (they did not answer the
 questions' parameters come from the other models' answers in the "all" fit, and they get a Text value from the
 fixed-item refit.
 
+The benchmarks are the leaderboard datasets that count toward SEM-ECI (leaderboard.eci_status: the spec's `eci` keys
+and the breadth gate `sem_eci`); a dataset with `eci_metric` / `eci_missing` is read from site/results/eci/ (its
+SEM-ECI value per trial: a sub-score, or overflows as missing) instead of site/results/matrix/.
+
 Approach "A" (one score per benchmark, as Epoch's ECI) is fitted the same way with each benchmark as a single item, as
 a cross-check; a domain refits theta with the "all" A-fit's benchmark parameters on the benchmark's domain questions
 (for a benchmark with questions of both kinds, its parameters are those of the whole benchmark). Input: the Explore
@@ -67,18 +71,27 @@ def with_images(results_dir: str, name: str) -> set[str]:
         return set(json.load(f))
 
 
-def load(results_dir: str, benchmarks: list[str], kind: str | None = None, exclude: set[str] = frozenset()) -> dict:
+def matrix_path(results_dir: str, name: str, adjusted: set[str] = frozenset()) -> str:
+    """The benchmark's task x setting matrix: eci/<name>.json for a dataset SEM-ECI scores otherwise (`adjusted`)."""
+    return os.path.join(results_dir, "eci" if name in adjusted else "matrix", f"{name}.json")
+
+
+def load(results_dir: str, benchmarks: list[str], kind: str | None = None, exclude: set[str] = frozenset(),
+         adjusted: set[str] = frozenset()) -> dict:
     """{settings, bench (per cell), item (per cell), setting (per cell), y (per cell), items per benchmark, item_key
     ((benchmark, task) per item)}.
     `kind`: "image" / "text" keeps the questions with / without images (benchmarks with less than MIN_SHARE of them
-    are left out); `exclude`: setting keys left out."""
+    are left out); `exclude`: setting keys left out; `adjusted`: benchmarks read from eci/ (matrix_path)."""
     with open(os.path.join(results_dir, "index.json"), encoding="utf-8") as f:
         idx = json.load(f)
     keys = [s["key"] for s in idx["settings"]]
     cells_b, cells_i, cells_m, ys, item_bench, item_guess, item_key = [], [], [], [], [], [], []
     for b, name in enumerate(benchmarks):
-        p = os.path.join(results_dir, "matrix", f"{name}.json")
+        p = matrix_path(results_dir, name, adjusted)
         if not os.path.exists(p):
+            if name in adjusted:
+                raise FileNotFoundError(f"{p}: rebuild the results with `sem site results` (it writes the SEM-ECI "
+                                        f"values of a dataset with eci_metric / eci_missing)")
             continue
         with open(p, encoding="utf-8") as f:
             mat = json.load(f)
@@ -215,13 +228,13 @@ def benchmark_level(data: dict) -> dict:
 
 
 def run(results_dir: str, benchmarks: list[str], anchors: tuple[str, str], n_boot: int = 50, seed: int = 0,
-        steps: int = 3000, indices: dict | None = None) -> dict:
+        steps: int = 3000, indices: dict | None = None, adjusted: set[str] = frozenset()) -> dict:
     """{index key: the settings that answered its questions, with 90% intervals; benchmark curves}. `indices`: {key:
     (kind, excluded setting keys)}, "all" (kind None) first: fitted in full and anchored; every other index refits
     theta only, with the "all" fit's item parameters, on the "all" scale."""
     indices = indices or {"all": (None, frozenset())}
     assert indices.get("all", (1,))[0] is None, "the indices need \"all\" (every question)"
-    data = load(results_dir, benchmarks, None, indices["all"][1])
+    data = load(results_dir, benchmarks, None, indices["all"][1], adjusted)
     keys = [s["key"] for s in data["settings"]]
     hi, lo = keys.index(anchors[0]), keys.index(anchors[1])
     # the domains' questions among the "all" fit's items
@@ -229,7 +242,7 @@ def run(results_dir: str, benchmarks: list[str], anchors: tuple[str, str], n_boo
     pos = {k: j for j, k in enumerate(data["item_key"])}
     for ik, (kind, exclude) in indices.items():
         if ik != "all":
-            dd = load(results_dir, benchmarks, kind, exclude)
+            dd = load(results_dir, benchmarks, kind, exclude, adjusted)
             doms[ik] = (dd, np.array([pos[k] for k in dd["item_key"]], dtype=int))
     agg = benchmark_level(data)
 
@@ -326,22 +339,55 @@ def scores(data: dict) -> dict:
     return out
 
 
-def build_js(spec_path: str, results_dir: str, out: str, anchors: tuple[str, str], n_boot: int = 100) -> dict:
+DEFAULT_ANCHORS = ("gpt6-astra__max", "qwen35-9b__thinking")
+
+
+def spec_anchors(spec: dict) -> tuple[str, str]:
+    """The settings fixed at 150 and 100: the spec's `sem_eci.anchors`, else DEFAULT_ANCHORS."""
+    a = (spec.get("sem_eci") or {}).get("anchors")
+    return (a[0], a[1]) if a else DEFAULT_ANCHORS
+
+
+def counted(spec: dict, results_dir: str, settings: list[dict]) -> tuple[list[str], dict[str, dict]]:
+    """(the benchmarks of SEM-ECI in spec order, eci_status of every spec task) from the results: a setting has a
+    benchmark when its matrix column has a value on the full dataset (not a text-only subset)."""
+    from simple_evals_mm import leaderboard as lb
+
+    subsets = {s["key"]: set(s.get("subsets") or {}) for s in settings}
+    have: dict[str, set[str]] = {}
+    for name in spec["tasks"]:
+        p = os.path.join(results_dir, "matrix", f"{name}.json")
+        if not os.path.exists(p):
+            continue
+        with open(p, encoding="utf-8") as f:
+            mat = json.load(f)
+        for ci, k in enumerate(mat["settings"]):
+            if name not in subsets.get(k, ()) and any(row[ci] and row[ci][0] is not None for row in mat["cells"]):
+                have.setdefault(name, set()).add(k)
+    status = lb.eci_status(spec, have)
+    return [k for k in spec["tasks"] if status[k]["eci"]], status
+
+
+def build_js(spec_path: str, results_dir: str, out: str, anchors: tuple[str, str] | None = None,
+             n_boot: int = 100) -> dict:
     """site/trends.js: the simple-evals-mm ECI (SEM-ECI) indices (INDICES), each with every setting's value (90%
-    interval), release dates, benchmark curves and scores."""
+    interval), release dates, benchmark curves and scores, over the datasets that count (`counted`); the others are
+    listed under "excluded" with the reason. `anchors`: default the spec's (spec_anchors)."""
     from simple_evals_mm import leaderboard as lb
 
     spec = lb.load_spec(spec_path)
-    benches = list(spec["tasks"])
+    anchors = anchors or spec_anchors(spec)
     models = {m["key"]: m for m in spec.get("models") or []}
     with open(os.path.join(results_dir, "index.json"), encoding="utf-8") as f:
         settings = json.load(f)["settings"]
     subsets = {s["key"]: set(s.get("subsets") or {}) for s in settings}
+    benches, status = counted(spec, results_dir, settings)
+    adjusted = {k for k in benches if lb.eci_adjusted(lb.eci_rule(spec["tasks"][k] or {}))}
     # text-only models: out of "all" and "multimodal"; a Text value from the fixed-item refit (their HLE-Diamond /
     # JFinBench are those benchmarks' text questions)
     text_only = {s["key"] for s in settings if models.get(s["key"].split("__")[0], {}).get("text_only")}
     plan = {ik: (kind, set() if kind == "text" else text_only) for ik, (_, kind) in INDICES.items()}
-    indices = run(results_dir, benches, anchors, n_boot=n_boot, indices=plan)
+    indices = run(results_dir, benches, anchors, n_boot=n_boot, indices=plan, adjusted=adjusted)
     for ik, (label, kind) in INDICES.items():
         res, exclude = indices[ik], plan[ik][1]
         for s in res["settings"]:
@@ -352,7 +398,7 @@ def build_js(spec_path: str, results_dir: str, out: str, anchors: tuple[str, str
                 s["text_only"] = True
         # benchmark scores against the index, on the index's questions; a text-only subset is not the whole
         # benchmark's score (outside the text index)
-        sc = scores(load(results_dir, benches, kind, exclude))
+        sc = scores(load(results_dir, benches, kind, exclude, adjusted))
         res["scores"] = {b: {k: v for k, v in x.items() if kind == "text" or b not in subsets.get(k, ())}
                          for b, x in sc.items()}
         res["fits"] = {k: {**logistic_summary(c, res["guess"].get(k, 0.0)), "guess": res["guess"].get(k, 0.0)}
@@ -360,7 +406,10 @@ def build_js(spec_path: str, results_dir: str, out: str, anchors: tuple[str, str
         res["benchmarks"] = [{"key": k, "label": v.get("label", k), "category": v.get("category")}
                              for k, v in spec["tasks"].items() if k in res["curves"]]
         res["label"] = label
-    doc = {"default": "all", "indices": indices}
+    doc = {"default": "all", "indices": indices,
+           # the leaderboard datasets left out of SEM-ECI and why (the trends page lists them)
+           "excluded": [{"key": k, "label": (spec["tasks"][k] or {}).get("label", k), "reason": status[k]["reason"]}
+                        for k in spec["tasks"] if not status[k]["eci"]]}
     with open(out, "w", encoding="utf-8") as f:
         f.write("window.TRENDS = ")
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))

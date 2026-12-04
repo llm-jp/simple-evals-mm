@@ -57,3 +57,6 @@ model rows). It runs the comparability check on every column and shows only jobs
 
 Scores and costs are recomputed from the trial and verifier rows; the page's issues legend separates the causes
 counted as 0 (`budget_exhausted`, `refused`, `context_overflow`) from the excluded ones.
+
+Which benchmarks count toward Overall and SEM-ECI, and the spec keys that decide it, are in
+[SEM-ECI and Overall](sem-eci.md).
