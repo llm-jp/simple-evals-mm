@@ -168,7 +168,7 @@ def test_committed_references_parse():
             assert isinstance(s["value"], (int, float)) and s.get("status", "open") in ("ok", "open", "explained")
             if s.get("comparable", True) is False:
                 assert s.get("reason"), (key, ds)
-            assert s.get("submetric") in (None, *parity.SUBMETRICS), (key, ds)
+            assert s.get("submetric") in (None, *parity.SUBMETRICS, *parity.COMPONENT_SUBMETRICS), (key, ds)
 
 
 def test_setting_from_real_dataset_args(tmp_path):
@@ -240,6 +240,30 @@ def test_submetric_from_details(tmp_path, monkeypatch):
     row = parity.compare(st, refs)["rows"][0]
     assert row["submetric"] == "inst_loose" and row["ours"] == pytest.approx(62.5) and row["result"] == "✓"
     assert row["std"] == pytest.approx(math.sqrt(2) * 37.5) and row["binary"] is False
+
+
+def test_submetric_from_components(tmp_path):
+    """AA-Omniscience: the score is the accuracy, a card's Index is compared with `submetric: index` (the component,
+    per attempt, in points), with the tolerance from the largest variance of a +1 / 0 / -1 score."""
+    st = JobStore(str(tmp_path / "jobs"), "j")
+    st.write_config({"model": "sglang/Org/Model-9B", "datasets": ["aa_omniscience"], "n_attempts": 1})
+    st.write_lock({"job_id": "u", "datasets": {"aa_omniscience": {"n_tasks": 10, "revision": "r", "config": {"args": {}}}}})
+    grades = ["CORRECT"] * 4 + ["INCORRECT"] * 3 + ["NOT_ATTEMPTED"] * 3
+    os.makedirs(os.path.dirname(st.trials_path("aa_omniscience", 1)), exist_ok=True)
+    open(st.trials_path("aa_omniscience", 1), "w").close()
+    st.write_verification("aa_omniscience", "v1", {1: [VerifierResult(f"t{i}", float(g == "CORRECT"), details={"grade": g})
+                                                       for i, g in enumerate(grades)]}, {})
+    refs = {"m": {"hf_id": "Org/Model-9B", "scores": {"aa_omniscience": {"value": 10.0, "submetric": "index"}}}}
+    rep = parity.compare(st, refs)
+    assert rep["ours_all"]["aa_omniscience"] == pytest.approx(40.0)  # the score: accuracy
+    row = rep["rows"][0]
+    assert row["submetric"] == "index" and row["ours"] == pytest.approx(10.0) and row["result"] == "✓"
+    assert row["se_card"] == pytest.approx(100 * math.sqrt((1 - 0.1 ** 2) / 10)) and row["tol"] == 5.0
+    refs["m"]["scores"]["aa_omniscience"] = {"value": 50.0, "submetric": "non_hallucination_rate"}
+    row = parity.compare(st, refs)["rows"][0]
+    assert row["ours"] == pytest.approx(50.0) and row["tol"] == 2.0  # 1 - 3 / 6
+    with pytest.raises(ValueError, match="unknown submetric"):
+        parity.component_scores({"attempts": {}}, "aa_omniscience", "f1")
 
 
 def test_jobs_parity_markdown_table(tmp_path, monkeypatch, capsys):
