@@ -56,6 +56,32 @@ A model with a preset (`sem models list`) gets its recommended sampling. A check
 model) takes a **family** preset: `--preset qwen3.8` (the family's settings; `sem models list` ends with the
 families) or `--preset none` (the engine's defaults), plus `--temperature` / `--top-p` / `--top-k` / `--model-arg k=v` as needed. Everything is recorded.
 
+### Qwen4-35B-A3B
+
+No SGLang release supports Qwen4 yet (1.0.0 does not): install SGLang from the head of PR #55182, pinned by commit, in
+its own venv.
+
+```bash
+SG=git+https://github.com/sgl-project/sglang
+REV=b69214f35e86050e9e7663fefb0836c2b630b323
+V=/path/to/sglang-qwen4-venv
+uv venv $V --python 3.12 && uv pip install \
+    --python $V/bin/python "sglang @ $SG@$REV#subdirectory=python"
+```
+
+The tokenizer is remote code (`Qwen4Tokenizer`, which renders the conversation in Python and needs
+`--trust-remote-code`). The snapshot has no top-level chat template, so `sem serve` is given the model's own
+`tokenizer-compat/chat_template.jinja` (recorded; `Qwen4Tokenizer` renders the same text from `encoding_qwen4.py`,
+whose hash the manifest also records). The efforts are the card's: `off`, `low`, `high` (default) and `xhigh`.
+
+```bash
+SNAP=$HF_HOME/hub/models--Qwen--Qwen4-35B-A3B/snapshots
+SNAP=$SNAP/849378c8db0d4537b7c6731738147378729d8920
+sem serve sglang Qwen/Qwen4-35B-A3B --engine-venv /path/to/sglang-qwen4-venv --dp 8 \
+    --chat-template $SNAP/tokenizer-compat/chat_template.jinja \
+    --manifest jobs/_servers/qwen4.json -- --trust-remote-code --reasoning-parser qwen4
+```
+
 ## On a cluster
 
 Serve and run in the same batch job, so the server stops with it. `pbs/run_eval.sh` is a PBS example: it starts
