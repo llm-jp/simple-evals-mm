@@ -58,5 +58,16 @@ model rows). It runs the comparability check on every column and shows only jobs
 Scores and costs are recomputed from the trial and verifier rows; the page's issues legend separates the causes
 counted as 0 (`budget_exhausted`, `refused`, `context_overflow`) from the excluded ones.
 
+A dataset with an excluded trial (a transient failure such as `provider_failed` or `judge_failed`) is refused until
+it is retried (`sem job resume -f CAUSE`, `sem job regrade`). Two per-setting spec keys handle the cases a retry does
+not fix, each mapping a dataset to the reason:
+
+- `exclude: {dataset: reason}` leaves out a dataset the setting's job holds (not evaluated): the row's details
+  list it with the reason, and `sem site results` leaves it out of Explore and SEM-ECI.
+- `allow_excluded: {dataset: reason}` shows the dataset although some trials stay excluded (for example a few judge
+  failures that persist after regrading). The page marks the cell with † and gives the counts and the reason on
+  hover; the score is the mean over the scored trials. The build reports each such cell, and a key whose dataset has
+  no excluded trial.
+
 Which benchmarks count toward Overall and SEM-ECI, and the spec keys that decide it, are in
 [SEM-ECI and Overall](sem-eci.md).

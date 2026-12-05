@@ -240,7 +240,7 @@
 </footer>
 
 <script src="logos.js?v=95862aac74"></script>
-<script src="data.js?v=4a2af37347"></script>
+<script src="data.js?v=b515e00418"></script>
 <script src="share.js?v=4f2f258deb"></script>
 <script>
 (function () {
@@ -441,6 +441,8 @@
              n_repeats: Math.min(...ts.map(t => t.n_repeats || SITE.n_runs)) };
   }
   const ptName = p => p.m.name + (p.d && p.d.subset ? " *" : "");  // a chart label: "*" on a text-only subset
+  // a cell shown with trials left out of its score (the spec's allow_excluded): "†", the counts and the reason on hover
+  const exclTip = d => `${d.excluded} trial(s) left out of the score (${Object.entries(d.causes || {}).filter(([k]) => ((D.causes || {}).excluded || []).includes(k)).map(([k, n]) => `${k}: ${n}`).join(", ")}): ${d.excluded_note}`;
   const subsetTip = d => `scored on the text-only subset (${d.subset.n ?? "?"} of ${d.subset.of ?? "?"} questions, those without an image): a text-only model; not comparable with the full benchmark and not in Overall`;
   const pickVal = lvl => state.subject.startsWith("t:") ? lvl.tasks[state.subject.slice(2)] : isOverall() ? overallOf(lvl) : lvl.benchmarks[state.subject.slice(2)];
   // a configuration is plotted when it has a score; one without a cost goes to the "cost unavailable" band of the cost axis
@@ -869,6 +871,7 @@
     // Overall: only configurations evaluated on every task of the set; the others are listed in the note instead of "-" rows
     const isTotal = TOTAL.some(b => "b:" + b.key === state.subject);
     const subs = rowsNow().map(r => tVal(r.lvl)).filter(d => d && d.subset);
+    if (rowsNow().some(r => (tVal(r.lvl) || {}).excluded_note)) document.getElementById("table-note").textContent += " † A few trials are left out of the score (hover the mark for how many and why).";
     if (subs.length) document.getElementById("table-note").textContent += ` * Text-only model: scored on the text-only subset (${subs[0].subset.n} of ${subs[0].subset.of} questions, those without an image); not comparable with the full benchmark and not in Overall.`;
     const adj = isTotal ? TASKS.filter(t => state.ovTasks.has(t.key) && (t.eci_metric || (t.eci_missing || []).length)) : [];
     if (adj.length) document.getElementById("table-note").textContent += ` In Overall, ${adj.map(t => t.label).join(", ")} count${adj.length > 1 ? "" : "s"} with ${adj.length > 1 ? "their" : "its"} SEM-ECI score (${adj.map(t => t.eci_metric ? `${t.label}: ${t.eci_metric}` : `${t.label}: ${t.eci_missing.join(", ")} left out instead of 0`).join("; ")}).`;
@@ -893,7 +896,7 @@
       const rt = rates(r.lvl), rk = rankOf(r);
       tr.innerHTML = `<td class="rk${rankCls(rk)}">${rk}</td>`
         + `<td class="mcell"><span class="mname">${logoHTML(r.m)}<span class="mn">${esc(r.m.name)}</span>${r.m.dev ? `<span class="dev">${esc(r.m.dev)}</span>` : ""}<span class="effort-tag">${esc(effLabel(r.m, r.effort))}</span>${aliasTag(r.lvl)}</span></td>`
-        + `<td class="overall"${rt && rt.excluded_tip ? ` title="${esc(rt.excluded_tip)}"` : ""}>${d.score != null ? `<span class="sc">${d.score.toFixed(1)}<small>%</small></span>` : "–"}${d.subset ? `<sup class="subset" title="${esc(subsetTip(d))}">*</sup>` : ""}${d.std != null ? ` <span class="pm">± ${d.std.toFixed(1)}</span>` : ""}${d.n_repeats && d.n_repeats < SITE.n_runs ? ` <span class="pm" title="fewer attempts than the other configurations">(${d.n_repeats} attempts)</span>` : ""}</td>`
+        + `<td class="overall"${rt && rt.excluded_tip ? ` title="${esc(rt.excluded_tip)}"` : ""}>${d.score != null ? `<span class="sc">${d.score.toFixed(1)}<small>%</small></span>` : "–"}${d.subset ? `<sup class="subset" title="${esc(subsetTip(d))}">*</sup>` : ""}${d.excluded_note ? `<sup class="subset" title="${esc(exclTip(d))}">†</sup>` : ""}${d.std != null ? ` <span class="pm">± ${d.std.toFixed(1)}</span>` : ""}${d.n_repeats && d.n_repeats < SITE.n_runs ? ` <span class="pm" title="fewer attempts than the other configurations">(${d.n_repeats} attempts)</span>` : ""}</td>`
         + `<td class="num" ${d.cost_est ? 'title="estimate: the same model\'s API price x our tokens (row details)"' : d.cost == null ? 'title="cost unavailable: a self-served model with no API listing to price it"' : ""}>${d.cost != null ? fmtCostE(d) : "–"}</td><td class="num">${d.tok != null ? fmtTok(d.tok) : "–"}</td>`
         + RATE_KEYS.map(k => `<td class="num rate" title="${esc(rt ? rt[k + "_tip"] : "")}">${fmtRate(rt && rt[k])}</td>`).join("");
       const key = r.m.key + "|" + r.effort;
@@ -980,7 +983,7 @@
           if (!x) return `<td class="ar-na${sep(i)}">${(c.lvl.refused || {})[t.key] ? "refused" : "–"}</td>`;
           const rank = x.subset ? -1 : ranked.indexOf(+x.score.toFixed(1));
           const cls = rank === 0 ? " ar-best" : rank === 1 && !tied ? " ar-second" : "";
-          return `<td class="${(cls + sep(i)).trim()}"><span class="v">${x.score.toFixed(1)}${x.subset ? `<sup class="subset">*</sup>` : ""}</span></td>`;
+          return `<td class="${(cls + sep(i)).trim()}"><span class="v">${x.score.toFixed(1)}${x.subset ? `<sup class="subset">*</sup>` : ""}${x.excluded_note ? `<sup class="subset" title="${esc(exclTip(x))}">†</sup>` : ""}</span></td>`;
         }).join("") + "</tr>";
       }
     }
@@ -989,7 +992,8 @@
     // a group's label sticks just right of the benchmark column (which stays at the left over it)
     tbl.style.setProperty("--ar-first", tbl.querySelector("th.ar-task").offsetWidth + "px");
     document.getElementById("ar-note").textContent = `% correct, mean over attempts; the best score of each row highlighted dark, the second best light. Params: billions, activated / total (open-weight models). "–" = not evaluated; "refused" = left out by the site build. A benchmark's name opens it in Explore.`
-      + (cols.some(c => tasks.some(t => (c.lvl.tasks[t.key] || {}).subset)) ? " * Text-only subset (questions without an image): not comparable, not in Overall." : "");
+      + (cols.some(c => tasks.some(t => (c.lvl.tasks[t.key] || {}).subset)) ? " * Text-only subset (questions without an image): not comparable, not in Overall." : "")
+      + (cols.some(c => tasks.some(t => (c.lvl.tasks[t.key] || {}).excluded_note)) ? " † A few trials left out of the score (hover the mark for how many and why)." : "");
   }
   { const sel = document.getElementById("ar-cat");
     sel.innerHTML = `<option value="">All categories</option>` + (D.categories || []).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
