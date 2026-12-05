@@ -264,6 +264,39 @@ def test_exclude_refuses_a_dataset_of_the_job_with_the_reason(lb):
         leaderboard.load_spec(lb["spec"]([{"label": "a", "job": "j", "exclude": {"other": "x"}}]))
 
 
+def test_allow_excluded_shows_a_cell_with_excluded_trials_and_the_reason(lb, monkeypatch):
+    """A setting's `allow_excluded` waives the publish gate for one dataset: the cell is shown and carries the reason;
+    without it the cell is refused. A key whose dataset has no excluded trial is reported."""
+    monkeypatch.setattr(Arith, "questions", ["2+2?", "flaky"])
+    lb["sampler"].fail = {"flaky": errors.SamplerError("503 overloaded")}
+    _clean(lb, "-r", "0")
+    _, report = lb["build"](lb["spec"]([{"label": "a", "job": "j"}]))
+    assert _refused(report) == ["excluded trials (retry before publishing): provider_failed=1"]
+    data, report = lb["build"](lb["spec"]([{"label": "a", "job": "j", "allow_excluded": {"arith": "1 of 2: negligible"}}]))
+    assert _refused(report) == []
+    cell = data["models"][0]["max"]["tasks"]["arith"]
+    assert cell["excluded"] == 1 and cell["excluded_note"] == "1 of 2: negligible"
+    assert any("shown with 1 excluded trial(s)" in w for w in report["warnings"])
+    lb["sampler"].fail = {}
+    _clean(lb, name="ok")
+    data, report = lb["build"](lb["spec"]([{"label": "a", "job": "ok", "allow_excluded": {"arith": "x"}}]))
+    assert "excluded_note" not in data["models"][0]["max"]["tasks"]["arith"]
+    assert any("allow_excluded but no excluded trial" in w for w in report["warnings"])
+    with pytest.raises(leaderboard.SpecError, match="allow_excluded datasets not in `tasks`"):
+        leaderboard.load_spec(lb["spec"]([{"label": "a", "job": "j", "allow_excluded": {"other": "x"}}]))
+
+
+def test_results_leave_out_a_spec_excluded_dataset(lb, tmp_path):
+    """`sem site results` (Explore, SEM-ECI's matrices) leaves out what the spec's `exclude` keeps off the page."""
+    from simple_evals_mm import results
+
+    _clean(lb)
+    out = tmp_path / "res"
+    results.build(lb["spec"]([{"label": "a", "job": "j", "exclude": {"arith": "not evaluated"}}]), str(out))
+    index = json.loads((out / "index.json").read_text())
+    assert index["settings"][0]["datasets"] == [] and not (out / "matrix" / "arith.json").exists()
+
+
 def test_cli_build_writes_loadable_data_js(lb, tmp_path, capsys):
     _clean(lb)
     out = tmp_path / "site" / "data.js"
@@ -318,7 +351,9 @@ def test_data_js_has_the_keys_the_page_reads(lb):
     check("SITE", data["site"])
     check("m", row, extra={"note"})  # an optional spec field (a line in the details)
     check("lvl", lvl)
-    cell_optional = {"subset"}  # a text-only subset cell only (test_subset_column_is_marked_and_left_out_of_aggregates)
+    # a text-only subset cell only (test_subset_column_is_marked_and_left_out_of_aggregates); a cell shown with excluded
+    # trials (test_allow_excluded_shows_a_cell_with_excluded_trials_and_the_reason)
+    cell_optional = {"subset", "excluded_note"}
     check("t", set(data["tasks"][0]) | set(cell) | cell_optional | {"jammeval", "paper", "dataset", "description"})
     check("d", set(cell) | cell_optional)
     check("j", job, text=panel)
@@ -349,7 +384,9 @@ def test_committed_spec_loads(tmp_path):
     spec = leaderboard.load_spec(os.path.join(SITE, "leaderboard.yaml"))
     assert spec["models"] and all(len(m["settings"]) in (1, 2) for m in spec["models"])
     data, report = leaderboard.build(os.path.join(SITE, "leaderboard.yaml"), jobs_dir=str(tmp_path), repo="/nonexistent")
-    assert data["models"] == [] and report["refused"] and all("not found" in r["reasons"][0] for r in report["refused"])
+    assert data["models"] == [] and report["refused"]
+    assert all("not found" in r["reasons"][0] or r["reasons"][0].startswith("excluded by the leaderboard spec")
+               for r in report["refused"])
     assert [t["key"] for t in data["tasks"]] == list(spec["tasks"])
 
 
