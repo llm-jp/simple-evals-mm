@@ -7,6 +7,12 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Presets for Qwen4-35B-A3B: the `qwen4` family for `sglang/` / `vllm/` / `hf/Qwen/Qwen4-35B-A3B` (effort through the
+  encoder's `reasoning_effort`: `off` / `low` / `high` / `xhigh`, default `high` as on the card; `preserve_thinking`
+  true, the card's default; thinking sampling 1.0 / 0.95 / top_k 20; SGLang's `qwen4` reasoning parser) and
+  `openrouter/qwen/qwen4-35b-a3b` (Alibaba, efforts `none` / `low` / `high` / `xhigh`, for parity checks). Serving it
+  needs SGLang from PR #55182 ([Local models](docs/models/local-models.md)); the card's GPQA value is in
+  `references/model_cards.yaml`.
 - OpenRouter's 404 "No endpoints found" whose routing removed the pinned endpoint at its "Filter by Context Length"
   step (the request's input + max_tokens over the endpoint's context, by OpenRouter's estimate) is no longer
   `endpoint_unavailable` (excluded, trips the circuit breaker): the request is re-sent with a smaller output limit, and
