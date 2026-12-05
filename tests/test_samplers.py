@@ -623,6 +623,70 @@ def test_openrouter_overflow_refit(clean_env, endpoints, monkeypatch):
     assert ei.value.cause == errors.CONTEXT_OVERFLOW and calls == [262141, 261128, 260128, 259128]
 
 
+# OpenRouter's 404 when its routing removed every endpoint (abridged from a real answer, 2026-12)
+OR_ROUTING_404 = (
+    "Error code: 404 - {'error': {'message': 'No endpoints found for deepseek/deepseek-v4.1-flash-1017. Every candidate "
+    "endpoint was removed during routing: Filter by Tier Endpoint Rows removed particle-ai/us/flex, deepinfra/fp8/flex "
+    "(Excluded tier endpoint rows the request did not opt into); Filter by Guardrails removed deepseek (Paid model "
+    "training violation (guardrail)); Filter by Context Length removed inference-net/us, streamlake/fp8, alibaba, "
+    "venice/fp8; Filter by Fallback removed sail-research/fp4, wafer/us, together.', 'code': 404, 'metadata': "
+    "{'routing_funnel': [{'step': 'Initial Endpoints', 'endpoint_count': 56}, {'step': 'Filter by Context Length', "
+    "'endpoint_count': 45}, {'step': 'Filter by Fallback', 'endpoint_count': 0}], "
+    "'failed_routing_step': 'Filter by Fallback'}}}")
+
+
+def test_openrouter_routing_404_context(clean_env, endpoints, monkeypatch):
+    """OpenRouter's 404 "No endpoints found" whose routing removed the pinned endpoint at the context-length step (input +
+    max_tokens over its context by OpenRouter's estimate): refitted from the conservative estimate, else from UTF-8 bytes
+    / 4 (no lower than the routing's estimate); no room, or the routing removes it again: context_overflow. Removed by
+    another step (the pin not in the context-length list), or any other 404: endpoint_unavailable."""
+    import httpx
+    import openai
+
+    from simple_evals_mm.samplers import openai_chat
+
+    clean_env.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setattr(openai_chat.time, "sleep", lambda s: None)
+    endpoints["row"].update(context_length=1000000, max_completion_tokens=393216)
+    req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+
+    def run(errs, n_bytes):
+        s = registry.make_sampler(registry.resolve("openrouter/deepseek/deepseek-v4.1-flash-1017"))
+        calls, queue = [], list(errs)
+
+        def create(**kw):
+            calls.append(kw["extra_body"]["max_tokens"])
+            if queue:
+                raise openai.NotFoundError(queue.pop(0), response=httpx.Response(404, request=req), body=None)
+            return _chat_reply()
+
+        s._client = NS(chat=NS(completions=NS(create=create)))
+        return calls, (lambda: s([user("y" * n_bytes)]))
+
+    def overflow(errs, n_bytes):
+        calls, go = run(errs, n_bytes)
+        with pytest.raises(errors.SamplerError) as ei:
+            go()
+        return ei.value.cause, calls
+
+    # room by the conservative estimate (bytes / 3)
+    calls, go = run([OR_ROUTING_404], 2_100_000)
+    r = go()
+    assert calls == [393216, 1000000 - (700000 + 1 + 16) - 16] and r.extra["max_tokens_sent"] == calls[-1]
+    # none by it: by bytes / 4, the routing's estimate or above
+    calls, go = run([OR_ROUTING_404], 3_600_000)
+    go()
+    assert calls == [393216, 1000000 - (900000 + 1 + 16) - 16]
+    # the routing removes it again (no lower refit), or no room at all: the input does not fit
+    assert overflow([OR_ROUTING_404] * 2, 3_600_000) == (errors.CONTEXT_OVERFLOW, [393216, 99967])
+    assert overflow([OR_ROUTING_404], 4_100_000) == (errors.CONTEXT_OVERFLOW, [393216])
+    # the pinned endpoint was removed by another step (guardrails), or another 404: the endpoint is unavailable
+    other = OR_ROUTING_404.replace("removed deepseek", "removed alibaba").replace("streamlake/fp8, alibaba", "streamlake/fp8")
+    assert overflow([other], 3_600_000) == (errors.ENDPOINT_UNAVAILABLE, [393216])
+    plain = "Error code: 404 - {'error': {'message': 'No endpoints found for deepseek/deepseek-v4.1-flash-1017.'}}"
+    assert overflow([plain], 3_600_000) == (errors.ENDPOINT_UNAVAILABLE, [393216])
+
+
 # ---------------------------------------------------------------- resolved settings: value + source per field
 def test_settings_precedence_cli_preset_provider(clean_env, endpoints):
     """CLI beats the preset beats the provider's declared defaults (OpenRouter default_parameters, sent explicitly);

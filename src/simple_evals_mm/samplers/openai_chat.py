@@ -17,8 +17,13 @@ Retry behaviour is ported from the v0.4 samplers (sampler/openrouter_sampler.py,
     image); at most 3 refits, each lower than the last. An input longer than the context stays context_overflow;
   * an upstream content refusal inside a 200 (OpenRouter error_type "content_policy_violation", or finish_reason
     "error" with a Gemini content stop as native_finish_reason, e.g. RECITATION): refused, not retried;
-  * the endpoint is gone (404, OpenRouter "No endpoints found" / "No allowed providers", an upstream model-not-found
-    inside a 200, a served engine refusing connections after every retry): endpoint_unavailable, not retried.
+  * OpenRouter's 404 "No endpoints found" whose routing removed the pinned endpoint at its context-length step (by
+    OpenRouter's estimate, input + max_tokens over the endpoint's context; errors.router_context_filtered): the same
+    refit, from the conservative estimate, else from one no lower than the routing's (UTF-8 bytes / 4); no room:
+    context_overflow;
+  * the endpoint is gone (any other 404, OpenRouter "No endpoints found" / "No allowed providers", an upstream
+    model-not-found inside a 200, a served engine refusing connections after every retry): endpoint_unavailable, not
+    retried.
 Per-request timeout: spec.request_timeout_s (served engines 6 h, APIs 3600 s; `--request-timeout-s`), passed to the
 client explicitly. The SDK's own retries are off (max_retries=0): the loop above retries, so retries never multiply.
 A dead served engine is not detected by the timeout: `sem serve`'s watchdog restarts it, the restart drops the open
@@ -80,10 +85,14 @@ _CTX_RES = (
 # model token limit: 1048576 (requested: 1066872)"; the input is the total minus the max_tokens sent
 _TOTAL_RES = (re.compile(r"exceeded model token limit: (?P<ctx>\d+) \(requested: (?P<total>\d+)\)"),)
 ESTIMATE_BYTES_PER_TOKEN = 3  # conservative: English ~4.5, Japanese ~3.6, code ~3.5 UTF-8 bytes per token
+# OpenRouter's routing counts about 4 characters per token (3,149,742 bytes of English, 699,947 DeepSeek tokens, were
+# routed as 710k-800k tokens): UTF-8 bytes / 4 is never below it, so a max_tokens fitted to it passes the routing's
+# context-length step, and the provider, which counts exactly, accepts the request or names the overflow itself
+ROUTER_BYTES_PER_TOKEN = 4
 ESTIMATE_IMAGE_TOKENS = 4096
 
 
-def _estimate_input_tokens(api_messages: list[dict]) -> int:
+def _estimate_input_tokens(api_messages: list[dict], bytes_per_token: int = ESTIMATE_BYTES_PER_TOKEN) -> int:
     """A conservative (high) estimate of a request's input tokens, for an overflow error that names no input length."""
     n = 0
     for m in api_messages:
@@ -91,24 +100,25 @@ def _estimate_input_tokens(api_messages: list[dict]) -> int:
         parts = c if isinstance(c, list) else [{"type": "text", "text": c or ""}]
         for p in parts:
             if p.get("type") == "text":
-                n += len((p.get("text") or "").encode()) // ESTIMATE_BYTES_PER_TOKEN + 1
+                n += len((p.get("text") or "").encode()) // bytes_per_token + 1
             elif p.get("type") == "image_url":
                 n += ESTIMATE_IMAGE_TOKENS
-        n += 16 + len(json.dumps(m.get("tool_calls") or "").encode()) // ESTIMATE_BYTES_PER_TOKEN
+        n += 16 + len(json.dumps(m.get("tool_calls") or "").encode()) // bytes_per_token
     return n
 
 
 def _fit_max_tokens(err: str, max_tokens: int, margin: int = 16, floor: int = 256, context: int | None = None,
-                    estimate: int | None = None):
+                    estimate: int | None = None, overflow: bool = False):
     """max_tokens that fits the context given an overflow error text, or None (no room, not an overflow). The input
-    length is the one the error names; an overflow error that names none uses `context` and `estimate` (when given)."""
+    length is the one the error names; an overflow error that names none uses `context` and `estimate` (when given).
+    `overflow`: the caller knows the error is an overflow (OpenRouter's routing 404, errors.router_context_filtered)."""
     m = next((m for r in _CTX_RES if (m := r.search(err))), None)
     t = None if m else next((t for r in _TOTAL_RES if (t := r.search(err))), None)
     if m:
         ctx, inp = int(m["ctx"]), int(m["inp"])
     elif t:
         ctx, inp = int(t["ctx"]), int(t["total"]) - max_tokens
-    elif context and estimate is not None and errors.classify_error(err) == errors.CONTEXT_OVERFLOW:
+    elif context and estimate is not None and (overflow or errors.classify_error(err) == errors.CONTEXT_OVERFLOW):
         ctx, inp = int(context), estimate
     else:
         return None
@@ -644,6 +654,26 @@ class OpenAIChatSampler(Sampler):
                 rate_limited = True
                 last = f"RateLimitError: {str(e)[:160]}"
             except openai.APIStatusError as e:
+                pinned = (body.get("provider") or {}).get("order") or ()
+                if e.status_code == 404 and s.provider == "openrouter" and errors.router_context_filtered(str(e), pinned):
+                    # OpenRouter's routing removed the endpoint for the context: its estimate of input + max_tokens is
+                    # over the endpoint's context. Refit max_tokens to the conservative estimate of the input, else to
+                    # one no lower than the routing's own (the provider then decides); no room: context_overflow
+                    fitted = None
+                    ep = self.endpoint_info or {}
+                    ctx = ep.get("context_length") or ep.get("catalog_context_length")
+                    if refits < 3 and ctx:
+                        for bpt in (ESTIMATE_BYTES_PER_TOKEN, ROUTER_BYTES_PER_TOKEN):
+                            fitted = _fit_max_tokens(str(e), body[s.max_tokens_field], context=ctx, overflow=True,
+                                                     estimate=_estimate_input_tokens(api_messages, bpt))
+                            if fitted is not None:
+                                break
+                    if fitted is not None:
+                        print(f"[WARN] context overflow (routing): max_tokens {body[s.max_tokens_field]} -> {fitted}")
+                        body[s.max_tokens_field] = fitted
+                        refits += 1
+                        continue
+                    raise errors.SamplerError(str(e), errors.CONTEXT_OVERFLOW, exc_type=type(e).__name__) from e
                 if e.status_code == 404:  # the model / pinned endpoint / deployment is gone
                     raise errors.SamplerError(str(e), errors.ENDPOINT_UNAVAILABLE, exc_type=type(e).__name__) from e
                 if e.status_code in (401, 402, 403):  # key / credits / permission: retrying cannot help

@@ -15,6 +15,9 @@ from simple_evals_mm import errors
     ("user_blocked: content policy", errors.PROVIDER_FAILED),
     (("PermissionDeniedError: Error code: 403 - {'error': {'message': 'Gemini blocked the request: OTHER', 'code': 403, "
       "'metadata': {'provider_name': 'Google AI Studio', 'provider_error_code': 'OTHER'}}}"), errors.REFUSED),
+    (("BadRequestError: Error code: 400 - {'error': {'message': 'Provider returned error', 'code': 400, 'metadata': "
+      "{'raw': '{\"error\":{\"code\":\"invalid_parameter_error\",\"message\":\"Range of input length should be [1, "
+      "1048576]\",\"type\":\"invalid_request_error\"}}', 'provider_name': 'Alibaba'}}}"), errors.CONTEXT_OVERFLOW),
     ("502 Bad Gateway", errors.PROVIDER_FAILED),
     ("Error code: 404 - {'error': {'message': 'No endpoints found for qwen/qwen3.8-27b.', 'code': 404}}", errors.ENDPOINT_UNAVAILABLE),
     ("No endpoints found matching your data policy (Free model training)", errors.ENDPOINT_UNAVAILABLE),
@@ -25,6 +28,28 @@ from simple_evals_mm import errors
 def test_classify_error(msg, cause):
     assert errors.classify_error(msg) == cause
     assert errors.SamplerError(msg).cause == cause
+
+
+def test_router_context_filtered():
+    """OpenRouter's routing 404: the context-length step removed the pinned endpoint (or, unpinned, left none); not the
+    tier / guardrail / fallback steps every such 404 lists, not a plain "No endpoints found"."""
+    msg = ("Error code: 404 - {'error': {'message': 'No endpoints found for deepseek/x. Every candidate endpoint was "
+           "removed during routing: Filter by Tier Endpoint Rows removed a/flex (Excluded tier endpoint rows the request "
+           "did not opt into); Filter by Guardrails removed deepseek (Paid model training violation (guardrail)); Filter "
+           "by Context Length removed inference-net/us, alibaba, venice/fp8; Filter by Fallback removed wafer/us, "
+           "together.', 'code': 404, 'metadata': {'failed_routing_step': 'Filter by Fallback'}}}")
+    assert errors.router_context_filtered(msg, ["alibaba"]) and errors.router_context_filtered(msg, ["venice/fp8"])
+    for pin in (["deepseek"], ["a/flex"], ["together"], ["inference-net"]):  # another step, or not that endpoint
+        assert not errors.router_context_filtered(msg, pin), pin
+    assert not errors.router_context_filtered(msg)  # unpinned: the fallback step left no endpoint
+    last = msg.replace("; Filter by Fallback removed wafer/us, together.", ".").replace(
+        "'Filter by Fallback'", "'Filter by Context Length'")
+    assert errors.router_context_filtered(last) and errors.router_context_filtered(last, ["venice/fp8"])
+    assert errors.router_context_filtered(last.replace("'", '"'))  # the raw JSON body
+    assert not errors.router_context_filtered("Error code: 404 - No endpoints found for deepseek/x.", ["alibaba"])
+    assert not errors.router_context_filtered("Filter by Context Length removed alibaba", ["alibaba"])  # not a 404 text
+    # without the pin known (classify_error) the text stays endpoint_unavailable: the sampler decides
+    assert errors.classify_error(msg) == errors.ENDPOINT_UNAVAILABLE
 
 
 @pytest.mark.parametrize("finish,cause", [("length", errors.BUDGET_EXHAUSTED), ("content_filter", errors.REFUSED),
