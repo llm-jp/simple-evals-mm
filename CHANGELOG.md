@@ -7,6 +7,13 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- OpenRouter's 404 "No endpoints found" whose routing removed the pinned endpoint at its "Filter by Context Length"
+  step (the request's input + max_tokens over the endpoint's context, by OpenRouter's estimate) is no longer
+  `endpoint_unavailable` (excluded, trips the circuit breaker): the request is re-sent with a smaller output limit, and
+  with no room it is `context_overflow` (counted as 0). Alibaba's "Range of input length should be [1, 1048576]" is
+  `context_overflow` too (was `provider_failed`). Seen on DeepSeek-V4.1-Flash (Alibaba, 1M context, 393216 output
+  tokens): LongBench v2 and OpenAI-MRCR prompts of 600k+ tokens. The cause is stored per trial at generation: older
+  trials keep theirs; `sem job resume -f endpoint_unavailable` / `-f provider_failed` regenerates them.
 - Leaderboard spec: a setting's `allow_excluded: {dataset: reason}` shows a dataset although some trials stay excluded
   (the publish gate is waived for it; the page marks the cell with † and the reason), and `sem site results` now
   leaves out the datasets a setting's `exclude` keeps off the page (Explore and the SEM-ECI matrices). Site: LLM-jp-4.1

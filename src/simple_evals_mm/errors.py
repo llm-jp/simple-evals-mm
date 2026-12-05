@@ -5,6 +5,7 @@ looks the cause up here instead of re-deciding.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 BUDGET_EXHAUSTED = "budget_exhausted"  # finish_reason length, step limit: the cut-off answer gets reward 0
@@ -78,9 +79,11 @@ REFUSAL_MARKERS = ("data_inspection_failed", "requires moderation", "was flagged
 # 1066872)", input + max_tokens over the window (refitted when the input fits, see samplers/openai_chat.py).
 # "total text input size exceeds": OpenRouter's 400 for a request over its 8 MB text limit (LongBench v2's
 # multi-million-word contexts), deterministic and far beyond any context window.
+# "range of input length": Alibaba's (through OpenRouter) "Range of input length should be [1, 1048576]", the input
+# alone over the window.
 CONTEXT_MARKERS = ("longer than the model", "maximum context length", "context length", "context window",
                    "requested token count exceeds", "prompt is too long", "input is too long",
-                   "total text input size exceeds", "exceeded model token limit")
+                   "total text input size exceeds", "exceeded model token limit", "range of input length")
 
 # The endpoint itself is gone (lower-cased substrings): OpenRouter "No endpoints found for <model>." / "No endpoints found
 # matching your data policy" / "No allowed providers are available for the selected model." (404, also with a pinned
@@ -88,6 +91,30 @@ CONTEXT_MARKERS = ("longer than the model", "maximum context length", "context l
 # does not exist", Azure "DeploymentNotFound", Gemini "models/x is not found").
 ENDPOINT_MARKERS = ("no endpoints found", "no allowed providers", "model_not_found", "model not found",
                     "deploymentnotfound", "does not exist or you do not have access", "is not found for api version")
+
+# OpenRouter's routing explains a 404 "No endpoints found" step by step: "Every candidate endpoint was removed during
+# routing: Filter by Tier Endpoint Rows removed a/flex (...); Filter by Guardrails removed b (...); Filter by Context
+# Length removed c, alibaba, d; Filter by Fallback removed e, f." The context-length step removes the endpoints whose
+# context the request does not fit by OpenRouter's estimate of input + max_tokens; the other steps (tier, guardrails /
+# data policy, fallback, ...) are listed in every such 404 and say nothing about the request's length.
+_ROUTER_CONTEXT_STEP = re.compile(r"filter by context length removed ([^;\"']*)")
+_ROUTER_FAILED_STEP = re.compile(r"""failed_routing_step['"]?\s*:\s*['"]filter by context length['"]""")
+
+
+def router_context_filtered(message: str | None, pinned: list[str] | tuple = ()) -> bool:
+    """An OpenRouter 404 "No endpoints found" because the request does not fit the context: the routing's context-length
+    step removed the pinned endpoint (`pinned`: the request's provider.order, fallbacks off), or, with no pin, the
+    context-length step is the one that left no endpoint. Not any other routing step (tier, guardrails, fallback)."""
+    e = (message or "").lower()
+    if "no endpoints found" not in e:
+        return False
+    m = _ROUTER_CONTEXT_STEP.search(e)
+    if not m:
+        return False
+    removed = {t.split(" (")[0].strip().rstrip(".") for t in m.group(1).split(",")}  # a step may add "(reason)"
+    if pinned:
+        return any(p.lower() in removed for p in pinned)
+    return bool(_ROUTER_FAILED_STEP.search(e))
 
 # The request cannot succeed until the user fixes something (lower-cased substrings): an invalid / missing key
 # (OpenAI "Incorrect API key", "invalid_api_key"; OpenRouter "User not found." / "No auth credentials found"; Gemini
