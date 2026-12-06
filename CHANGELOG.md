@@ -7,6 +7,10 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Model preset for `llm-jp/llm-jp-4.1-vl-9b-sft` (served; family `llm-jp-4.1-vl`): Harmony effort low / medium / high
+  (default medium), the fixed `Current date` of the 4.1 models, sampling temperature 1.0, top-p 0.97 (maintainer's
+  choice; the family itself is greedy for checkpoints in development). `sem serve hf` picks the LLM-jp-VL backend for
+  `llm-jp/llm-jp-4.1-vl*` ids.
 - Presets for Qwen4-35B-A3B: the `qwen4` family for `sglang/` / `vllm/` / `hf/Qwen/Qwen4-35B-A3B` (effort through the
   encoder's `reasoning_effort`: `off` / `low` / `high` / `xhigh`, default `high` as on the card; `preserve_thinking`
   true, the card's default; thinking sampling 1.0 / 0.95 / top_k 20; SGLang's `qwen4` reasoning parser) and
