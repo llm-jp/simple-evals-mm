@@ -218,6 +218,7 @@ CHAT_CASES = {
     "GLM-5.3 sglang": ("sglang/zai-org/GLM-5.3-Flash", {"SGLANG_BASE_URL": "http://h:1/v1"}, "max", 65536),
     "DeepSeek-V4.1 sglang": ("sglang/deepseek-ai/DeepSeek-V4.1-Flash", {"SGLANG_BASE_URL": "http://h:1/v1"}, "high", 65536),
     "llm-jp-4-vl Harmony": ("hf/llm-jp/llm-jp-4-vl-9b", {"SGLANG_BASE_URL": "http://h:1/v1"}, "medium", 8192),
+    "llm-jp-4.1-vl Harmony": ("sglang/llm-jp/llm-jp-4.1-vl-9b-sft", {"SGLANG_BASE_URL": "http://h:1/v1"}, "high", 65536),
     "Qwen3-VL served": ("sglang/Qwen/Qwen3-VL-2B-Instruct", {"SGLANG_BASE_URL": "http://h:1/v1"}, None, 8192),
 }
 
@@ -1262,6 +1263,11 @@ def test_served_sampling_is_per_model():
     assert pr.PRESETS["vllm/llm-jp/llm-jp-4.1-8b-thinking"]["sampling"] == {"temperature": 0.7, "top_p": 0.9,
                                                                            "skip_special_tokens": False}
     assert pr.PRESETS["vllm/llm-jp/llm-jp-4-8b-thinking"]["sampling"]["temperature"] == 0.0
+    # 4.1-VL 9B SFT samples (maintainer's choice) with the fixed date; its family stays greedy for checkpoints
+    assert pr.PRESETS["sglang/llm-jp/llm-jp-4.1-vl-9b-sft"]["sampling"] == {"temperature": 1.0, "top_p": 0.97,
+                                                                           "skip_special_tokens": False}
+    assert pr.PRESETS["sglang/llm-jp/llm-jp-4.1-vl-9b-sft"]["template_kwargs"] == {"conversation_start_date": pr.EVAL_FIXED_DATE}
+    assert pr.FAMILIES["llm-jp-4.1-vl"]["sampling"]["temperature"] == 0.0
 
 
 def test_check_generation_configs_flags_conflicts(tmp_path):
