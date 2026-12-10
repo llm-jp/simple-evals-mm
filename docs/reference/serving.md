@@ -30,7 +30,12 @@ models](../models/llm-jp.md)) and the Gemma 3/4 fixes `sglang_pr43753` (SGLang 0
 a built-in one; `--chat-template FILE` overrides it.
 
 **Probe.** After start-up and after every restart, the probe conversation is rendered by the server. After a restart,
-a different probe, served model or engine identity is fatal: the server is stopped and the reason recorded.
+a different probe, served model or engine identity is fatal: the server is stopped and the reason recorded. The probe
+identifies the template and tokenizer, not the day it ran: a template variable that defaults to today's date
+(`{% set X = strftime_now(FMT) %}`, such as the `conversation_start_date` of the LLM-jp-4 / 4.1 Harmony templates)
+is sent fixed to 2000-01-01 in the probe's `chat_template_kwargs` and recorded under `probe.template_kwargs`. A
+template without one sends the probe as before. A template that writes today's date with no variable to override it
+gets a warning from `sem serve`: its prompts, and so its probe after a restart on another day, depend on the date.
 
 **Watchdog.** A scheduler can die while the HTTP process keeps answering. `sem serve` polls `/health` every
 `--watch-interval` seconds (default 30; 0 = off); after `--watch-failures` consecutive failures (default 4), or a crash

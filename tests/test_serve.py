@@ -62,6 +62,8 @@ class H(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         with open(os.path.join(state, "argv.json"), "w") as f:
             json.dump(sys.argv, f)
+        with open(os.path.join(state, "body.json"), "w") as f:
+            json.dump(body, f)
         if self.path == "/tokenize" and body.get("messages"):
             self._send(200, {"tokens": tokens(), "count": len(tokens())})
         else:
@@ -287,7 +289,7 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _start(engine_venv, hf_cache, tmp_path, monkeypatch, tokens, **kw):
+def _start(engine_venv, hf_cache, tmp_path, monkeypatch, tokens, template=None, **kw):
     monkeypatch.setattr(stack, "hf_cache_dir", lambda: hf_cache)
     state = tmp_path / "state"
     state.mkdir(exist_ok=True)
@@ -298,6 +300,8 @@ def _start(engine_venv, hf_cache, tmp_path, monkeypatch, tokens, **kw):
                                   venv=engine_venv, run_hardware=_no_gpu)
     m["runtime"]["base_url"] = f"http://127.0.0.1:{port}/v1"
     ctx["argv"] = [str(tmp_path / "t.jinja") if a == "<chat-template>" else a for a in ctx["argv"]]
+    if template is not None:
+        ctx["chat_template_text"] = template
     path = str(tmp_path / "servers" / "s.json")
     out: dict = {}
     th = threading.Thread(target=lambda: out.update(rc=serve.supervise(m, ctx, path, health_timeout=30, restart_delay=0.1,
@@ -327,6 +331,41 @@ def test_probe_recorded_and_mismatch_after_restart_is_fatal(engine_venv, hf_cach
     assert m["runtime"]["status"].startswith("stopped: identity changed")
     assert "probe" in m["runtime"]["events"][-1]["event"]
     assert m["probe"]["sha256"] == hashlib.sha256(json.dumps([1, 2, 3]).encode()).hexdigest()  # the first one stays
+
+
+HARMONY_DATE = ('{%- if conversation_start_date is not defined %}\n'
+                '    {%- set conversation_start_date = strftime_now("%Y-%m-%d") %}\n{%- endif %}\n'
+                '{%- if conversation_start_date %}{{- "Current date: " + conversation_start_date }}{%- endif %}')
+
+
+def test_probe_pins_clock_defaulted_template_variables(engine_venv, hf_cache, tmp_path, monkeypatch):
+    """A template that defaults a variable to today's date: the probe sends it fixed (and records it), so the probe of
+    a server started on another day is the same; a template without one sends the probe as before."""
+    state, path, th, _ = _start(engine_venv, hf_cache, tmp_path, monkeypatch, [1, 2, 3], template=HARMONY_DATE,
+                                  max_restarts=0)
+    m = mf.read(path)
+    body = json.loads((state / "body.json").read_text())
+    assert body["chat_template_kwargs"] == {"conversation_start_date": "2000-01-01"}
+    assert m["probe"]["template_kwargs"] == {"conversation_start_date": "2000-01-01"}
+    (state / "crash").write_text("")
+    th.join(timeout=60)
+    (tmp_path / "b").mkdir()
+    state, path, th, _ = _start(engine_venv, hf_cache, tmp_path / "b", monkeypatch, [1, 2, 3], template="{{ x }}",
+                                  max_restarts=0)
+    m = mf.read(path)
+    assert "chat_template_kwargs" not in json.loads((state / "body.json").read_text())
+    assert m["probe"] == {"status": "ok", "endpoint": "/tokenize", "n_tokens": 3,
+                          "sha256": hashlib.sha256(json.dumps([1, 2, 3]).encode()).hexdigest()}
+    (state / "crash").write_text("")
+    th.join(timeout=60)
+
+
+def test_probe_template_kwargs():
+    assert mf.probe_template_kwargs(HARMONY_DATE) == {"conversation_start_date": "2000-01-01"}
+    assert mf.probe_template_kwargs("{% set d = strftime_now('%d %b %Y') %}{{ d }}") == {"d": "01 Jan 2000"}
+    assert mf.probe_template_kwargs("{{ messages }}") == mf.probe_template_kwargs(None) == {}
+    assert mf.unpinned_clock_reads(HARMONY_DATE) == 0
+    assert mf.unpinned_clock_reads('{{- "Current date: " + strftime_now("%Y-%m-%d") }}') == 1
 
 
 def test_restart_with_same_identity_is_recorded(engine_venv, hf_cache, tmp_path, monkeypatch):
@@ -518,6 +557,33 @@ def test_verify_running_and_check_spec(served, tmp_path):
     assert "launched with" in mf.check_spec(m, "sglang", "fake", {"max_soft_tokens": 280})[0]
     m["runtime"]["status"] = "stopped"
     assert any("not serving" in p for p in mf.check_spec(m, "sglang", "fake", {"max_soft_tokens": 1120}))
+
+
+class _DatedServed(_Served):
+    """Renders "Current date: D" like the LLM-jp-4.1 templates: D = chat_template_kwargs.conversation_start_date, else
+    the server's today."""
+    today = "2026-12-07"
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        date = (body.get("chat_template_kwargs") or {}).get("conversation_start_date", type(self).today)
+        self._send({"tokens": list(f"Current date: {date}".encode())})
+
+
+def test_probe_is_the_same_on_another_day(tmp_path):
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), type("H", (_DatedServed,), {}))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/v1"
+        kw = mf.probe_template_kwargs(HARMONY_DATE)
+        bare, pinned = mf.run_probe(url, "fake"), mf.run_probe(url, "fake", template_kwargs=kw)
+        m = {"served": {"model_id": "fake"}, "probe": pinned}
+        srv.RequestHandlerClass.today = "2026-12-10"
+        assert mf.run_probe(url, "fake")["sha256"] != bare["sha256"]  # what the date-dependent probe did
+        assert mf.run_probe(url, "fake", template_kwargs=kw) == pinned
+        assert mf.verify_running(m, url) == []  # the client re-renders with the recorded kwargs
+    finally:
+        srv.shutdown()
 
 
 def test_unsupported_probe_is_recorded():
