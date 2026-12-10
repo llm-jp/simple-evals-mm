@@ -11,7 +11,8 @@ and checked by `sem run --server MANIFEST`.
      "hardware": GPU names + counts, driver and CUDA versions, torch inside the engine venv
      "served":   what the running server reports (/v1/models model id + max_model_len, engine version)
      "probe":    sha256 of the token ids of a fixed conversation (system + user text + one small image) rendered by the
-                 server's tokenize endpoint, or {"status": "unsupported", "note"}
+                 server's tokenize endpoint, or {"status": "unsupported", "note"}; "template_kwargs" (only when the
+                 chat template defaults a variable from the clock): the fixed values the probe sends for them
      "runtime":  VOLATILE: host, port, base URL, pid, times, restarts, status, the overlay / template / log paths}
 
 digest(manifest) is the sha256 of everything except `runtime` (hosts, ports, pids, times): it goes into lock.json, the
@@ -28,6 +29,7 @@ import os
 import re
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
 
 from simple_evals_mm.errors import UserError
 
@@ -38,6 +40,10 @@ PROBE_TEXT = "What color is this image? Answer in one word."
 # tokenize endpoints with chat messages, tried in order: sglang (/v1/tokenize, /tokenize: messages since 0.5.x), vLLM
 # (/tokenize with messages), serving/hf_server.py (/tokenize)
 TOKENIZE_PATHS = ("/tokenize", "/v1/tokenize")
+# The date the probe renders for template variables that default to today ({% set X = strftime_now(FMT) %}, e.g. the
+# Harmony templates' conversation_start_date): a probe rendered on another day is the same token ids.
+PROBE_DATE = datetime(2000, 1, 1, tzinfo=UTC)
+CLOCK_DEFAULT = re.compile(r"""\bset\s+([A-Za-z_]\w*)\s*=\s*strftime_now\(\s*(['"])(.*?)\2\s*\)""")
 SECRET_FLAG = re.compile(r"(?:api[-_]?key|token|secret|password)", re.IGNORECASE)
 
 
@@ -60,6 +66,20 @@ def probe_messages() -> list[dict]:
                                          {"type": "text", "text": PROBE_TEXT}]}]
 
 
+def probe_template_kwargs(template: str | None) -> dict:
+    """The chat_template_kwargs the probe sends: every variable the template defaults from the clock
+    ({% set X = strftime_now(FMT) %}) pinned to PROBE_DATE formatted with FMT, so the probe identifies the renderer and
+    not the day it ran. {} for a template that reads no clock (the probe request is then the same as before)."""
+    return {m.group(1): PROBE_DATE.strftime(m.group(3)) for m in CLOCK_DEFAULT.finditer(template or "")}
+
+
+def unpinned_clock_reads(template: str | None) -> int:
+    """strftime_now calls of the template that no request variable overrides (e.g. a "Current date" line written from
+    the clock directly): prompts that reach them depend on the day they are rendered."""
+    t = template or ""
+    return t.count("strftime_now(") - len(CLOCK_DEFAULT.findall(t))
+
+
 def _post_json(url: str, body: dict, timeout: float = 30.0, key: str | None = None):
     headers = {"Content-Type": "application/json"}
     if key:
@@ -79,12 +99,17 @@ def root_url(base_url: str) -> str:
     return re.sub(r"/v1/?$", "", base_url.rstrip("/"))
 
 
-def run_probe(base_url: str, model_id: str | None, timeout: float = 60.0, key: str | None = None) -> dict:
+def run_probe(base_url: str, model_id: str | None, timeout: float = 60.0, key: str | None = None,
+              template_kwargs: dict | None = None) -> dict:
     """Render the probe conversation through the server's tokenize endpoint: {"status": "ok", "endpoint", "sha256" of
-    the token ids (JSON list), "n_tokens"}, or {"status": "unsupported", "note"} when no endpoint renders messages."""
+    the token ids (JSON list), "n_tokens"[, "template_kwargs"]}, or {"status": "unsupported", "note"} when no endpoint
+    renders messages. template_kwargs (probe_template_kwargs): sent as chat_template_kwargs and recorded, only when
+    not empty."""
     body = {"messages": probe_messages()}
     if model_id:
         body["model"] = model_id
+    if template_kwargs:
+        body["chat_template_kwargs"] = dict(template_kwargs)
     tried = []
     for path in TOKENIZE_PATHS:
         url = root_url(base_url) + path
@@ -98,8 +123,9 @@ def run_probe(base_url: str, model_id: str | None, timeout: float = 60.0, key: s
             continue
         tokens = out.get("tokens") if isinstance(out, dict) else None
         if isinstance(tokens, list) and tokens and all(isinstance(t, int) for t in tokens):
-            return {"status": "ok", "endpoint": path, "n_tokens": len(tokens),
-                    "sha256": hashlib.sha256(json.dumps(tokens).encode()).hexdigest()}
+            out = {"status": "ok", "endpoint": path, "n_tokens": len(tokens),
+                   "sha256": hashlib.sha256(json.dumps(tokens).encode()).hexdigest()}
+            return out | ({"template_kwargs": dict(template_kwargs)} if template_kwargs else {})
         tried.append(f"{path}: no token ids in the response")
     return {"status": "unsupported", "note": "no tokenize endpoint rendered the probe messages (" + "; ".join(tried) + ")"}
 
@@ -236,7 +262,7 @@ def verify_running(manifest: dict, base_url: str, key: str | None = None, info: 
             problems.append(f"server {k} {info[k]!r} differs from the manifest's {want[k]!r}")
     probe = manifest.get("probe") or {}
     if probe.get("status") == "ok":
-        now = run_probe(base_url, want.get("model_id"), key=key)
+        now = run_probe(base_url, want.get("model_id"), key=key, template_kwargs=probe.get("template_kwargs"))
         if now.get("sha256") != probe.get("sha256"):
             problems.append(f"the rendered probe differs from the manifest's ({now.get('sha256') or now.get('note')} vs "
                             f"{probe.get('sha256')}): another chat template / tokenizer is serving")

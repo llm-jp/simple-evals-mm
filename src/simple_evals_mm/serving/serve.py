@@ -13,9 +13,10 @@ venv, supervise it and write the server manifest (serving/manifest.py) that `sem
   3. launch: the engine in a new process group, <engine_venv>/bin first on PATH (ninja and the other tools of the
      engine venv: JIT kernel builds); restart loop; health wait; on exit (signal, Ctrl-C) the process group is killed
      and the manifest's status becomes "stopped".
-  4. after the health wait (and after every restart): /v1/models + the rendered-prompt probe (tokenize endpoint). The
-     first launch writes the manifest (the file appears once the server is ready); after a restart a different probe
-     hash, served identity or engine identity is fatal: the server is stopped and the reason recorded.
+  4. after the health wait (and after every restart): /v1/models + the rendered-prompt probe (tokenize endpoint; the
+     template's variables that default to today's date are sent fixed, mf.probe_template_kwargs). The first launch
+     writes the manifest (the file appears once the server is ready); after a restart a different probe hash, served
+     identity or engine identity is fatal: the server is stopped and the reason recorded.
   5. watchdog: while serving, GET /health every --watch-interval s; --watch-failures consecutive failures (non-200 or
      no answer within WATCH_TIMEOUT_S) or a crash marker in the engine log (ENGINE_CRASH_MARKERS: a scheduler that
      died while the HTTP process stays up) kill the process group and restart through the loop above (identity and
@@ -414,6 +415,12 @@ def supervise(manifest: dict, ctx: dict, path: str, *, health_timeout: float = 3
     log = open(log_path, "ab") if log_path else subprocess.DEVNULL  # noqa: SIM115 - closed in finally
     first: dict | None = None
     failed_starts = launches = 0
+    # the probe pins the template's clock-defaulted variables (a probe of another day renders the same); a clock read
+    # no variable overrides makes the rendering, and so the probe after a restart on another day, date-dependent
+    probe_kwargs = mf.probe_template_kwargs(ctx.get("chat_template_text"))
+    if mf.unpinned_clock_reads(ctx.get("chat_template_text")):
+        print("[serve] warning: the chat template reads today's date (strftime_now) outside a variable the request "
+              "can set: prompts that reach it depend on the day they are rendered", file=sys.stderr, flush=True)
     try:
         while not state["stop"]:
             if log is not subprocess.DEVNULL:
@@ -443,7 +450,7 @@ def supervise(manifest: dict, ctx: dict, path: str, *, health_timeout: float = 3
                 served = mf.served_info(rt["base_url"])
             except Exception as e:  # noqa: BLE001
                 served = {"error": f"{type(e).__name__}: {e}"}
-            probe = mf.run_probe(rt["base_url"], served.get("model_id"))
+            probe = mf.run_probe(rt["base_url"], served.get("model_id"), template_kwargs=probe_kwargs)
             now = {"served": {k: served.get(k) for k in ("model_id", "max_model_len", "version")}, "probe": probe}
             if first is None:
                 first = now

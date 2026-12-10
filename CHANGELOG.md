@@ -7,6 +7,13 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- `sem serve`: the server manifest's probe no longer depends on the day it runs. The LLM-jp-4 / 4.1 (and
+  LLM-jp-4.1-VL) chat templates write today's date unless `conversation_start_date` is given, so a server started on
+  another day got another probe hash, hence another manifest digest: `sem run` refused to resume its jobs, and an
+  engine restart after midnight stopped the server. The probe now sends a fixed date (2000-01-01) for every template
+  variable set from `strftime_now`, recorded as `probe.template_kwargs`. Prompts and results are unchanged. Servers of
+  these models get a new manifest digest, so their jobs started before cannot be resumed on a new server (re-run them
+  as new jobs); the probe of every other template is the same as before.
 - MDPBench: a prediction with thousands of nested, never-closed HTML tables no longer crashes the attempt's
   verification. The official evaluator (unchanged) runs through `tasks/mdpbench_eval/deep_recursion.py` with Python's
   recursion limit raised to 1000 + the longest prediction's length: its table extraction recurses once per unclosed
