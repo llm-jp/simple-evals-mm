@@ -316,6 +316,22 @@ class JobStore:
             f.write(vid + "\n")
         os.replace(cur + ".part", cur)
 
+    def data_entry(self, ds: str, lock: dict | None = None, meta: dict | None = None) -> dict:
+        """lock.json datasets[ds] as the current verification sees it. An answer-only regrade (meta
+        `answer_only_changes`: tasks changed after generation, every request they render identical to the one sent)
+        verified the trials against newer data: its revision, tasks_sha256, n_tasks and data_lock stand in for the
+        generation-time ones (also the config's revision), so the job compares with jobs generated on that data."""
+        lock = self.read_lock() if lock is None else lock
+        entry = (lock.get("datasets") or {}).get(ds) or {}
+        meta = self.read_verification_meta(ds) if meta is None else meta
+        a = (meta or {}).get("answer_only_changes")
+        if not a:
+            return entry
+        out = {**entry, **{k: a.get(k) for k in ("revision", "tasks_sha256", "n_tasks", "data_lock")}}
+        if isinstance(entry.get("config"), dict):
+            out["config"] = {**entry["config"], "revision": a.get("revision")}
+        return out
+
     def read_verification_meta(self, ds: str, vid: str | None = None) -> dict | None:
         vid = vid or self.current_verification_id(ds)
         p = os.path.join(self.verifier_dir(ds), vid, "meta.json") if vid else None

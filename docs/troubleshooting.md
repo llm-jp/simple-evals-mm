@@ -52,5 +52,7 @@ The engine returns the reasoning inside the answer: serve it with the engine's r
 
 ## `verification refused (the tasks changed since generation)`
 
-`sem job regrade` at a commit whose tasks differ from those the trials answered. Regrade at the generation commit, or
-`--allow-task-change` (records the changed task ids).
+`sem job regrade` at a commit whose tasks differ from those the trials answered, and the request rendered from a
+changed task differs from the one the trial sent (an answer-only change regrades without asking: see
+[Regrade](jobs/regrade.md#tasks-that-changed-since-generation)). Rerun the changed tasks (`sem run --from`), regrade
+at the generation commit, or `--allow-task-change` (records the changed task ids; the leaderboard refuses it).

@@ -712,8 +712,11 @@ def run_trials(job: Job) -> None:
 def verify_job(st: store_mod.JobStore, datasets: list[str] | None = None, judge_model: str | None = None,
                max_retries: int | None = None, allow_dirty: bool = False, allow_task_change: bool = False) -> dict[str, str]:
     """Verify every complete attempt of the job's datasets; a new verification id per dataset. Returns {dataset: id}.
-    A dataset whose reloaded tasks differ from the generated trials (task_checksum) is not verified unless
-    allow_task_change (the changed task ids are then recorded in the verification meta)."""
+    A dataset whose reloaded tasks differ from the generated trials (task_checksum) is verified when every changed
+    trial's request, rendered from the reloaded task (derive.request_change), is identical to the one it sent: an
+    answer-only change, recorded in the verification meta as `answer_only_changes` (the tasks with their generated /
+    current checksums, and the data now verified against: revision, tasks_sha256, n_tasks, data_lock). Otherwise it is
+    not verified unless allow_task_change (the changed task ids are then recorded as `task_changes`)."""
     cfg, lock = st.read_config(), st.read_lock()
     judge_slug = judge_model or cfg.get("judge_model") or registry.DEFAULT_JUDGE
     judge = None
@@ -735,19 +738,40 @@ def verify_job(st: store_mod.JobStore, datasets: list[str] | None = None, judge_
         if ds.needs_judge and judge is None:
             judge = registry.make_sampler(registry.resolve(judge_slug))
             judge.prepare()
-        with datalock.track(name, allow=True):  # the task checksums below decide (task_changes)
-            by_id = {t.id: t for t in ds.load()}
+        with datalock.track(name, allow=True) as rec:  # the task checksums below decide (task_changes)
+            loaded = ds.load()
+        by_id = {t.id: t for t in loaded}
         trials_of = {k: st.read_trials(name, k) for k in ks}
         for k, trials in trials_of.items():
             missing = [t.task_name for t in trials if t.task_name not in by_id]
             if missing:
                 raise JobError(f"{name} a{k}: trial task ids not in the dataset: {missing[:5]}")
-        changed = sorted({t.task_name for trials in trials_of.values() for t in trials
-                          if t.task_checksum and t.task_checksum != task_checksum(by_id[t.task_name], ds.file_fields)})
-        if changed and not allow_task_change:
-            refused.append(f"{name}: {len(changed)} task(s) differ from the ones generated (task_checksum): "
-                           f"{', '.join(changed[:10])}{' ...' if len(changed) > 10 else ''}")
-            continue
+        now = {i: task_checksum(by_id[i], ds.file_fields) for i in {t.task_name for ts in trials_of.values() for t in ts}}
+        stale = [t for ts in trials_of.values() for t in ts if t.task_checksum and t.task_checksum != now[t.task_name]]
+        changed = sorted({t.task_name for t in stale})
+        answer_only = None
+        if changed:
+            why = {}
+            for t in stale:
+                r = derive.request_change(ds, by_id[t.task_name], t, cfg.get("agent") or "direct")
+                if r is not None:
+                    why.setdefault(t.task_name, r)
+            if not why:  # every changed trial sent exactly the request the current task renders
+                answer_only = {
+                    "tasks": {i: {"generated": sorted({t.task_checksum for t in stale if t.task_name == i}),
+                                  "current": now[i]} for i in changed},
+                    "revision": ds.revision, "tasks_sha256": dataset_mod.tasks_sha256(now.items()),
+                    "n_tasks": len(now), "data_lock": datalock.check_dataset(ds, loaded, rec, allow=True)["data_lock"]}
+                print(f"[verify] {name}: {len(changed)} task(s) changed since generation, but the requests rendered from "
+                      f"them are identical to the ones sent (answer-only change): {', '.join(changed[:10])}"
+                      f"{' ...' if len(changed) > 10 else ''}")
+                changed = []
+            elif not allow_task_change:
+                ex = next(iter(why.items()))
+                refused.append(f"{name}: {len(changed)} task(s) differ from the ones generated (task_checksum): "
+                               f"{', '.join(changed[:10])}{' ...' if len(changed) > 10 else ''}; the request changed "
+                               f"for {len(why)} (e.g. {ex[0]}: {ex[1]})")
+                continue
         results, reused = {}, 0
         jconf = judge.config() if judge is not None and ds.needs_judge else None
         vlock = dataset_mod.verifier_lock(ds, jconf, code.get("commit"))
@@ -797,6 +821,8 @@ def verify_job(st: store_mod.JobStore, datasets: list[str] | None = None, judge_
                 "commit": code.get("commit"), "dirty": code.get("dirty"), "job_id": lock.get("job_id")}
         if changed:
             meta["task_changes"] = changed
+        if answer_only:
+            meta["answer_only_changes"] = answer_only
         if reused:  # `sem run --from`: verifier results copied from the source job (same verifier lock)
             meta["reused_results"] = reused
         if resumed:  # results of an unfinished verification of this job (same verifier lock and trials)
@@ -809,8 +835,8 @@ def verify_job(st: store_mod.JobStore, datasets: list[str] | None = None, judge_
             st.write_verification_diff(name, vid, code["diff"])
         out[name] = vid
     if refused:
-        raise JobError("verification refused (the tasks changed since generation; --allow-task-change verifies "
-                       "anyway and records the list):\n- " + "\n- ".join(refused))
+        raise JobError("verification refused (the tasks changed since generation and so did the requests they render; "
+                       "--allow-task-change verifies anyway and records the list):\n- " + "\n- ".join(refused))
     return out
 
 

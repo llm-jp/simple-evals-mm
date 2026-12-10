@@ -39,6 +39,7 @@ Examples:
 | another `--judge-model` | ↻ |
 | the dataset's prompt template changed | ✗ (the prompts sent differ) |
 | a dataset arg such as LiveCodeBench's date window | ✗ (other tasks); the same window given explicitly or by default is ✓ |
+| an upstream answer fix (the data's revision and `tasks_sha256` change, the prompts do not) | ✗ for jobs generated before; ✓ once they are regraded at the new data ([answer-only change](../jobs/regrade.md#tasks-that-changed-since-generation)) |
 
 `sem site build` runs the same check on every leaderboard column. A finding checked by hand goes under
 `comparability_reviewed` in `site/leaderboard.yaml`: `match` (a substring of the finding), `note` (why it does not

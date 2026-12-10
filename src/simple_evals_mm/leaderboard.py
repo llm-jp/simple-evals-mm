@@ -43,7 +43,9 @@ setting's `allow_excluded` names it):
   - dataset: data_lock "mismatch", "none" (a non-default ref, unless allow_refs names it) or not recorded; attempts
     missing or incomplete; no current verification; a stale one (a verified trials sha256 differs from the current
     file, or an attempt not verified); a verification made with --allow-dirty or --allow-task-change, or from a
-    commit not on origin
+    commit not on origin. An answer-only regrade (tasks changed, the requests they render identical to the ones sent;
+    verification meta `answer_only_changes`) is accepted: its data (revision, tasks_sha256, data_lock) stands in for
+    the generation-time data (store.data_entry)
 
 SEM-ECI and Overall (docs/results/sem-eci.md): a task entry may carry `eci` (default true: the dataset counts toward
 SEM-ECI), `overall` (default: the `eci` value; the dataset is in the Overall aggregate), `eci_reason` (why it does not
@@ -337,7 +339,7 @@ def dataset_reasons(view: JobView, name: str, allow_ref: str | None = None, allo
     if name not in entries:
         return [f"{name} is not a dataset of job {st.job_name}"]
     out = list(view.reasons) + view.dataset_problems(name)
-    dl = (lock.get("datasets") or {}).get(name) or {}
+    dl = st.data_entry(name, lock)  # an answer-only regrade: the data it verified against
     status = dl.get("data_lock")
     ref = dataset_mod.split_ref(entries[name])[1]
     if status == "mismatch":
@@ -439,8 +441,8 @@ def dataset_cell(view: JobView, name: str, estimate: dict | None = None, rule: d
         for c, v in (s["attempts"][f"a{k}"].get("categories") or {}).items():
             if v.get("reward") is not None:
                 cats.setdefault(c, []).append(v["reward"])
-    dl = (lock.get("datasets") or {}).get(name) or {}
     meta = st.read_verification_meta(name) or {}
+    dl = st.data_entry(name, lock, meta)
     n = dl.get("n_tasks")
     cell = {
         "score": _pct(s["reward"]), "std": _pct(s["std"]),
@@ -470,6 +472,8 @@ def dataset_cell(view: JobView, name: str, estimate: dict | None = None, rule: d
             "verification_commit": meta.get("commit"), "judge": judge_identity(meta.get("judge")),
             "verifier_lock": meta.get("verifier_lock"), "verifier_deps": meta.get("verifier_deps") or None,
             "reused_results": meta.get("reused_results"),
+            # tasks changed after generation whose requests are identical (an answer fix), verified on the new data
+            "answer_only_changes": sorted((meta.get("answer_only_changes") or {}).get("tasks") or {}) or None,
             "identity": trial_identity(trials),
         },
     }
