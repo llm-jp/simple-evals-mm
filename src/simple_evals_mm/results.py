@@ -314,8 +314,8 @@ def job_meta(st: store_mod.JobStore, name: str) -> dict:
     code = lock.get("code") or {}
     sess = lock.get("sessions") or [{}]
     ep = sess[-1].get("endpoint") or {}
-    dl = (lock.get("datasets") or {}).get(name) or {}
     vm = st.read_verification_meta(name) or {}
+    dl = st.data_entry(name, lock, vm)  # an answer-only regrade: the data it verified against
     judge = vm.get("judge") or {}
     return {k: v for k, v in {
         "job": st.job_name, "job_id": lock.get("job_id"), "version": code.get("version"),

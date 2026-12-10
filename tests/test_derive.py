@@ -9,7 +9,7 @@ import pytest
 
 from simple_evals_mm import dataset as dataset_mod
 from simple_evals_mm import derive, provenance, runner
-from simple_evals_mm.models import VerifierResult
+from simple_evals_mm.models import Task, VerifierResult, user
 from simple_evals_mm.samplers import registry
 from tests.fakes import ANSWERS, VERDICT, Arith, FakeSampler
 
@@ -115,12 +115,18 @@ def test_sampler_setting_changed_reruns(env, capsys):
 
 
 def test_task_content_changed_reruns_that_task(env, monkeypatch):
+    """A task whose request changed is generated again (an answer-only change is regraded: test_job.py)."""
     s = env
+    monkeypatch.setattr(Arith, "load", lambda self: [Task(id=q, data={"q": q}, answer=self.truth[q]) for q in self.questions])
+    monkeypatch.setattr(Arith, "prompt", lambda self, task: [user(task.data["q"])])
     assert s["run"](name="a") == 0
-    monkeypatch.setattr(Arith, "truth", {**Arith.truth, "3+3?": "6 (fixed)"})
+    s["sampler"].reply = lambda q: ANSWERS[q.strip()]
+    monkeypatch.setattr(Arith, "load", lambda self: [Task(id=q, data={"q": q + " "}, answer=self.truth[q])
+                                                     if q == "3+3?" else Task(id=q, data={"q": q}, answer=self.truth[q])
+                                                     for q in self.questions])
     s["sampler"].calls = []
     assert s["run"]("--from", s["store"]("a").dir, name="b") == 0
-    assert [m[-1].text for m in s["sampler"].calls] == ["3+3?"]
+    assert [m[-1].text for m in s["sampler"].calls] == ["3+3? "]
     assert _reused(s["store"]("b")) == {"2+2?": "reuse", "capital of France?": "reuse", "3+3?": None}
 
 

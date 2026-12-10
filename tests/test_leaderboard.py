@@ -10,7 +10,7 @@ import pytest
 
 from simple_evals_mm import checks, errors, leaderboard
 from simple_evals_mm import dataset as dataset_mod
-from simple_evals_mm.models import Response
+from simple_evals_mm.models import Response, user
 from simple_evals_mm.samplers import registry
 from tests.fakes import ANSWERS, Arith
 
@@ -192,6 +192,33 @@ def test_refusals_from_job_files(lb, case):
     edit(st, lb)
     data, report = lb["build"](lb["spec"]([{"label": "low", "job": "j"}]))
     assert data["models"] == [] and any(reason in r for r in _refused(report)), report
+
+
+def test_answer_only_regrade_is_accepted(lb, monkeypatch):
+    """An upstream answer fix regraded without --allow-task-change (the requests are identical) is shown, with the
+    data it verified against; a task change whose request differs still needs --allow-task-change, which is refused."""
+    st = _clean(lb)
+    gen = st.read_lock()["datasets"]["arith"]
+    monkeypatch.setattr(Arith, "truth", {**Arith.truth, "3+3?": "7"})
+    assert lb["sem"]("job", "regrade", st.dir) == 0
+    data, report = lb["build"](lb["spec"]([{"label": "low", "job": "j"}]))
+    assert report["refused"] == [], report
+    c = data["models"][0]["max"]["tasks"]["arith"]
+    assert c["score"] == pytest.approx(100.0) and c["prov"]["answer_only_changes"] == ["3+3?"]
+    assert c["prov"]["tasks_sha256"] == st.read_verification_meta("arith")["answer_only_changes"]["tasks_sha256"]
+    assert c["prov"]["tasks_sha256"] != gen["tasks_sha256"] and c["prov"]["data_lock"] == "ok"
+
+    _edit_json(os.path.join(st.verifier_dir("arith"), st.current_verification_id("arith"), "meta.json"),
+               lambda d: d["answer_only_changes"].update(data_lock="mismatch"))
+    data, report = lb["build"](lb["spec"]([{"label": "low", "job": "j"}]))
+    assert any("data differs from datasets.lock" in r for r in _refused(report))
+
+    monkeypatch.setattr(Arith, "prompt", lambda self, task: [user(task.id + " ")])  # what the model is sent changes
+    monkeypatch.setattr(Arith, "truth", {**Arith.truth, "3+3?": "8"})
+    assert lb["sem"]("job", "regrade", st.dir) == 2
+    assert lb["sem"]("job", "regrade", st.dir, "--allow-task-change") == 0
+    data, report = lb["build"](lb["spec"]([{"label": "low", "job": "j"}]))
+    assert any("--allow-task-change" in r for r in _refused(report))
 
 
 def test_refusal_commit_not_pushed_or_unknown(lb):

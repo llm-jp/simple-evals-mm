@@ -53,7 +53,8 @@ model rows). It runs the comparability check on every column and shows only jobs
 - a served model ran with `--base-url` instead of a `sem serve` manifest;
 - it selected tasks (`-l` / `-t` / `-i` / `-x`), or its model or effort differs from the spec;
 - its data differs from `datasets.lock` (`--allow-data-mismatch`);
-- attempts are incomplete, or its verification is missing, stale or ran with `--allow-task-change`.
+- attempts are incomplete, or its verification is missing, stale or ran with `--allow-task-change` (an answer-only
+  regrade, whose requests are identical, is accepted: [Regrade](../jobs/regrade.md#tasks-that-changed-since-generation)).
 
 Scores and costs are recomputed from the trial and verifier rows; the page's issues legend separates the causes
 counted as 0 (`budget_exhausted`, `refused`, `context_overflow`) from the excluded ones.

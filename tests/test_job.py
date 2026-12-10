@@ -5,8 +5,8 @@ import os
 
 import pytest
 
-from simple_evals_mm import checks, errors, runner
-from simple_evals_mm.models import Response
+from simple_evals_mm import checks, derive, errors, runner
+from simple_evals_mm.models import Response, Task, user
 from simple_evals_mm.samplers import registry
 from simple_evals_mm.verifiers import trial_seed
 from tests.fakes import ANSWERS, Arith, FakeSampler
@@ -254,24 +254,78 @@ def test_endpoint_unavailable_is_excluded_not_retried(job_env, monkeypatch):
 
 def test_task_content_change_refuses_resume_and_verification(job_env, monkeypatch, capsys):
     """tasks_sha256 (over the (task_id, task_checksum) pairs) is compared on resume, with the changed ids; verification
-    checks every trial's task_checksum against the reloaded task (--allow-task-change verifies and records them)."""
+    checks every trial's task_checksum against the reloaded task: a change of what the model was sent is refused
+    (--allow-task-change verifies and records them)."""
     s = job_env
+    monkeypatch.setattr(Arith, "load", lambda self: [Task(id=q, data={"q": q}, answer=self.truth[q]) for q in self.questions])
+    monkeypatch.setattr(Arith, "prompt", lambda self, task: [user(task.data["q"])])
     assert s["run"]("--generate-only") == 0
     st = s["store"]()
     lock = st.read_lock()["datasets"]["arith"]
     assert len(lock["tasks_sha256"]) == 64
-    monkeypatch.setattr(Arith, "truth", {**Arith.truth, "3+3?": "7"})  # the answer of one task changed upstream
+    monkeypatch.setattr(Arith, "load", lambda self: [Task(id=q, data={"q": q.replace("3+3", "3 + 3")}, answer=self.truth[q])
+                                                     for q in self.questions])  # the question text changed upstream
     capsys.readouterr()
     assert s["run"]("--generate-only") == 2
     err = capsys.readouterr().err
     assert runner.RESUME_REFUSED in err and "task content changed for 1 generated task(s): 3+3?" in err
     assert s["sem"]("job", "regrade", st.dir) == 2
-    assert "3+3?" in capsys.readouterr().err and st.current_verification_id("arith") is None
+    err = capsys.readouterr().err
+    assert "3+3?" in err and "the request changed for 1" in err and st.current_verification_id("arith") is None
     assert s["sem"]("job", "regrade", st.dir, "--allow-task-change") == 0
     vid = st.current_verification_id("arith")
     with open(os.path.join(st.verifier_dir("arith"), vid, "meta.json")) as f:
         meta = json.load(f)
-    assert meta["task_changes"] == ["3+3?"] and meta["verifier_lock"]
+    assert meta["task_changes"] == ["3+3?"] and meta["verifier_lock"] and "answer_only_changes" not in meta
+
+
+def test_answer_only_task_change_is_regraded(job_env, monkeypatch, capsys):
+    """An upstream answer fix: the request rendered from the changed task is identical to the one sent, so the regrade
+    needs no --allow-task-change; it records the change and the data it verified against, and the job compares with a
+    job generated on the new data (compare.job_facts)."""
+    from simple_evals_mm import compare
+
+    s = job_env
+    assert s["run"]("--generate-only") == 0
+    st = s["store"]()
+    gen_lock = st.read_lock()["datasets"]["arith"]
+    old = {t.task_name: t.task_checksum for t in st.read_trials("arith", 1)}
+    monkeypatch.setattr(Arith, "truth", {**Arith.truth, "3+3?": "7"})  # the model's "7" is now right
+    capsys.readouterr()
+    assert s["run"]("--generate-only") == 2  # resuming generation on other data is still refused
+    assert s["sem"]("job", "regrade", st.dir) == 0
+    assert "answer-only change" in capsys.readouterr().out
+    meta = st.read_verification_meta("arith")
+    assert "task_changes" not in meta
+    a = meta["answer_only_changes"]
+    assert list(a["tasks"]) == ["3+3?"] and a["tasks"]["3+3?"]["generated"] == [old["3+3?"]]
+    assert a["tasks"]["3+3?"]["current"] != old["3+3?"] and a["data_lock"] == "ok" and a["revision"] == "test-rev"
+    assert a["n_tasks"] == 3 and a["tasks_sha256"] != gen_lock["tasks_sha256"]
+    assert runner.summarize_job(st)["arith"]["reward"] == pytest.approx(1.0)
+
+    assert s["run"](name="new") == 0
+    new = s["store"]("new")
+    assert a["tasks_sha256"] == new.read_lock()["datasets"]["arith"]["tasks_sha256"]
+    fo, fn = compare.job_facts(st, "arith"), compare.job_facts(new, "arith")
+    assert fo["tasks_sha256"] == fn["tasks_sha256"] and fo["args"] == fn["args"] and fo["prompts"] == fn["prompts"]
+    assert st.data_entry("arith")["tasks_sha256"] == a["tasks_sha256"]
+    assert st.read_lock()["datasets"]["arith"]["tasks_sha256"] == gen_lock["tasks_sha256"]  # lock.json unchanged
+
+
+def test_derived_job_regrades_an_answer_only_change(job_env, monkeypatch):
+    """`sem run --from`: a trial whose task changed only on the verification side is copied and verified (REGRADE),
+    not generated again."""
+    s = job_env
+    assert s["run"]() == 0
+    monkeypatch.setattr(Arith, "truth", {**Arith.truth, "3+3?": "7"})
+    calls = len(s["sampler"].calls)
+    assert s["run"]("--from", s["store"]().dir, name="d") == 0
+    assert len(s["sampler"].calls) == calls  # nothing generated
+    d = s["store"]("d")
+    reasons = {t.task_name: t.reused_from["reason"] for t in d.read_trials("arith", 1)}
+    assert reasons["3+3?"] == derive.ANSWER_ONLY and reasons["2+2?"] != derive.ANSWER_ONLY
+    assert list(d.read_verification_meta("arith")["answer_only_changes"]["tasks"]) == ["3+3?"]
+    assert runner.summarize_job(d)["arith"]["reward"] == pytest.approx(1.0)
 
 
 def test_generate_only_trial_lock_has_no_unresolved_judge(job_env, monkeypatch):
