@@ -77,6 +77,11 @@ sem_eci: {anchors: [gpt6-astra__max, qwen35-9b__thinking], min_settings: 10}
 A setting key is `<model key>__<setting label>`. The anchors are also the settings that `sem site trends` fixes
 at 150 and 100, unless you pass `--anchors`.
 
+A model setting (an entry of a row's `settings`) can carry `eci: false`. The setting is then shown on the site
+with its scores and Overall, but it has no SEM-ECI value: it is left out of the fit and is not counted by the
+breadth gate. LLM-jp-4.1-VL 9B SFT shows low, medium and high, and only high is in SEM-ECI (maintainer decision,
+2026-12-13); every other setting on the leaderboard counts.
+
 The commands honour these keys:
 
 - `sem site build` writes each task's effective `eci` / `overall` status and `eci_reason` to `site/data.js`.
