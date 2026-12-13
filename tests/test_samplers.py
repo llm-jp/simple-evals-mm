@@ -221,6 +221,7 @@ CHAT_CASES = {
     "llm-jp-4-vl Harmony": ("hf/llm-jp/llm-jp-4-vl-9b", {"SGLANG_BASE_URL": "http://h:1/v1"}, "medium", 8192),
     "llm-jp-4.1-vl Harmony": ("sglang/llm-jp/llm-jp-4.1-vl-9b-sft", {"SGLANG_BASE_URL": "http://h:1/v1"}, "high", 65536),
     "Qwen3-VL served": ("sglang/Qwen/Qwen3-VL-2B-Instruct", {"SGLANG_BASE_URL": "http://h:1/v1"}, None, 8192),
+    "Molmo3 vLLM (greedy, no effort)": ("vllm/allenai/Molmo3-8B", {"VLLM_BASE_URL": "http://h:1/v1"}, None, 16384),
 }
 
 
@@ -524,6 +525,17 @@ def test_served_overflow_refit():
           "prompt contains 1000 input tokens, for a total of 33768 tokens.")
     assert _fit_max_tokens(sg, 32768) == _fit_max_tokens(vl, 32768) == 32768 - 1000 - 16
     assert _fit_max_tokens(vl.replace("1000 input", "32700 input"), 32768) is None  # no room: context_overflow
+    # vLLM 0.26 checks the prompt text before tokenizing and names characters: refitted to the conservative estimate
+    chars = ("This model's maximum context length is 16384 tokens. However, you requested 16384 output tokens and your "
+             "prompt contains 171 characters (more than 0 characters, which is the upper bound for 0 input tokens).")
+    assert _fit_max_tokens(chars, 16384, estimate=100) == 16384 - 100 - 16
+    assert _fit_max_tokens(chars, 16384) is None  # no estimate: no refit
+    assert _fit_max_tokens(chars, 16384, estimate=16300) is None  # no room: context_overflow
+    # its token check counts at most context - max_tokens + 1 tokens ("at least"): a lower bound, doubled
+    least = ("This model's maximum context length is 16384 tokens. However, you requested 16121 output tokens and your "
+             "prompt contains at least 264 input tokens, for a total of at least 16385 tokens.")
+    assert _fit_max_tokens(least, 16121) == 16384 - 528 - 16
+    assert _fit_max_tokens(least, 16121, estimate=1000) == 16384 - 1000 - 16
 
 
 # OpenRouter error texts for google/gemma-4-31b-it pinned to crusoe/bf16 (context 262144, max_completion_tokens 262141),

@@ -32,8 +32,10 @@ PATCH_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "patches")
 # distribution of each engine, and the further distributions whose installed files are RECORD-verified with it
 ENGINE_DIST = {"sglang": "sglang", "vllm": "vllm", "hf": "transformers"}
 RECORD_VERIFIED = {"sglang": ("sglang", "transformers"), "vllm": ("vllm", "transformers"), "hf": ("transformers",)}
+# verified too when installed: vllm-omni (`vllm-omni serve --omni`, the engine of Molmo3's plugin) runs inside vLLM
+RECORD_VERIFIED_IF_INSTALLED = {"vllm": ("vllm-omni",)}
 # versions recorded next to the engine (packages that change numerics)
-STACK_PACKAGES = ("torch", "transformers", "triton", "flashinfer-python", "flashinfer-cubin", "sglang-kernel",
+STACK_PACKAGES = ("torch", "transformers", "vllm-omni", "triton", "flashinfer-python", "flashinfer-cubin", "sglang-kernel",
                   "sgl-kernel", "xformers", "flash-attn", "vllm-flash-attn", "accelerate", "tokenizers", "safetensors",
                   "pillow", "numpy")
 
@@ -251,7 +253,9 @@ def engine_identity(engine: str, venv: str, patches: list[str] | None = None, pa
     by_path = {rel: (p["name"], f["sha256"]) for p in loaded for rel, f in p["files"].items()}
     h = hashlib.sha256()
     edited, in_place, missing, checked = [], {}, [], 0
-    for name in RECORD_VERIFIED[engine]:
+    verified = list(RECORD_VERIFIED[engine]) + [n for n in RECORD_VERIFIED_IF_INSTALLED.get(engine, ())
+                                                 if _dist(n, site) is not None]
+    for name in verified:
         try:
             rec = record_files(name, site)
         except StackError:
@@ -272,7 +276,7 @@ def engine_identity(engine: str, venv: str, patches: list[str] | None = None, pa
     return {
         "name": engine, "distribution": dist, "version": version,
         "record": {"checked": checked, "ok": not edited and not missing, "edited": edited, "missing": missing,
-                   "patched_in_place": in_place, "verified": list(RECORD_VERIFIED[engine])},
+                   "patched_in_place": in_place, "verified": verified},
         "installed_sha256": h.hexdigest(),
         "packages": package_versions(site),
         "venv_sitecustomize": sha256_file(sitecustomize) if os.path.exists(sitecustomize) else None,

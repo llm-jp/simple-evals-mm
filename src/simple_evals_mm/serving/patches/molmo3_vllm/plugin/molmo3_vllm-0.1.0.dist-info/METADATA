@@ -1,0 +1,5 @@
+Metadata-Version: 2.1
+Name: molmo3-vllm
+Version: 0.1.0
+Summary: Molmo3 for vLLM, with points, tracks and masks, via vllm-omni (allenai/molmo3-vllm at 8f1c319, vendored by simple-evals-mm)
+License: Apache-2.0

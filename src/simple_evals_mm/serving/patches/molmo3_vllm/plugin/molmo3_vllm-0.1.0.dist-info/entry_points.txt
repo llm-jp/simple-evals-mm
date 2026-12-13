@@ -1,0 +1,5 @@
+[vllm.general_plugins]
+molmo3 = molmo3_vllm.plugin:register
+
+[vllm_omni.general_plugins]
+molmo3 = molmo3_vllm.plugin:register

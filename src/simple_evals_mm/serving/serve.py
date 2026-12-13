@@ -51,6 +51,9 @@ DEFAULT_PORTS = {"sglang": 30000, "vllm": 8000, "hf": 30050}
 # server-side --model-arg keys (samplers/presets.MODEL_ARGS target "server") and how each engine receives them
 SERVER_ARGS = {
     "max_soft_tokens": {"sglang": ("--mm-process-config", "image"), "vllm": ("--mm-processor-kwargs", None)},
+    # Molmo3 (the molmo3_vllm patch): image crops and the uint8 / float32 resize of its processor
+    "max_crops": {"vllm": ("--mm-processor-kwargs", None)},
+    "uint8_resize": {"vllm": ("--mm-processor-kwargs", None)},
 }
 # flags sem serve sets itself: refused in the extra engine args
 MANAGED_FLAGS = {"--model-path", "--model", "--host", "--port", "--dp-size", "--tp-size", "--data-parallel-size",
@@ -59,7 +62,7 @@ MANAGED_FLAGS = {"--model-path", "--model", "--host", "--port", "--dp-size", "--
 # environment variables recorded in the manifest (their values change engine behaviour); secrets never
 ENV_PREFIXES = ("SGLANG_", "VLLM_", "TORCH_", "PYTORCH_", "CUBLAS_", "NVIDIA_TF32", "FLASHINFER_", "NCCL_ALGO",
                 "TRITON_", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "GEMMA_", "MUSE_", "HARMONY_", "QWEN_DECODE",
-                "SWEEP_", "REP_PEN", "EVAL_CHAT_TEMPLATE")
+                "SWEEP_", "REP_PEN", "EVAL_CHAT_TEMPLATE", "MOLMO3_")
 # Lines of the engine log that mean the engine can no longer generate although its HTTP process may still answer:
 # sglang's scheduler (managers/scheduler.py, 0.5.23), vLLM's engine core (v1/engine/core.py, 0.32). hf_server respawns
 # dead workers itself and its /health turns 503 when no worker is ready.
@@ -113,6 +116,8 @@ def engine_flags(engine: str, server_args: dict) -> list[str]:
     sg: dict = {}
     vl: dict = {}
     for k, v in server_args.items():
+        if engine not in SERVER_ARGS[k]:
+            raise ServeError(f"--model-arg {k} is not a server-side key of {engine} (only {', '.join(SERVER_ARGS[k])})")
         _flag, section = SERVER_ARGS[k][engine]
         if engine == "sglang":
             sg.setdefault(section, {})[k] = v
@@ -140,7 +145,12 @@ def build_argv(engine: str, python: str, model: str, *, host: str, port: int, dp
         if deterministic:
             argv.append("--enable-deterministic-inference")
     elif engine == "vllm":
-        argv = [os.path.join(os.path.dirname(python), "vllm"), "serve", model, "--host", host, "--port", str(port),
+        # `--omni` (an extra engine arg): vllm-omni's own CLI, which plain `vllm serve` does not accept
+        cli = "vllm-omni" if "--omni" in extra else "vllm"
+        if cli == "vllm-omni" and dp != 1:  # vLLM's data parallelism never starts under vllm-omni 0.26 (1/N ranks join)
+            raise ServeError("--omni: vllm-omni replicates a stage itself; use --dp 1 and pass "
+                             "--stage-overrides '{\"0\": {\"num_replicas\": N, \"devices\": \"0,...,N-1\"}}' after --")
+        argv = [os.path.join(os.path.dirname(python), cli), "serve", model, "--host", host, "--port", str(port),
                 "--data-parallel-size", str(dp), "--tensor-parallel-size", str(tp), "--chat-template", chat_template]
         if deterministic:
             env["VLLM_BATCH_INVARIANT"] = "1"

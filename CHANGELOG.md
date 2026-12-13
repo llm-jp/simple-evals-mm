@@ -7,6 +7,20 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Preset for `allenai/Molmo3-8B` (served; family `molmo3`: greedy as the card and its generation config, no effort
+  control), on vLLM 0.26.0 + vllm-omni 0.26.0 with Ai2's molmo3-vllm plugin as the new serving patch `molmo3_vllm`
+  (commit 8f1c319, vendored unchanged; its dist-info exposes the plugin's entry points without installing it).
+  `sem serve vllm ... -- --omni` launches `vllm-omni serve`; vllm-omni is RECORD-verified with vLLM and its version
+  recorded when the venv has it; `MOLMO3_*` variables are recorded. Server-side `--model-arg max_crops` /
+  `uint8_resize` (vLLM `--mm-processor-kwargs`); `serving/templates/molmo3_system_in_user.jinja`, the model's chat
+  template accepting a leading system message. `sem serve` refuses `--dp` above 1 with `--omni` (vLLM's data
+  parallelism does not start under vllm-omni; its stage replicas do, `--stage-overrides`). The card reports no score on our datasets with a comparable
+  protocol (no `references/model_cards.yaml` entry). Serving notes in [Local models](docs/models/local-models.md).
+- Served models: vLLM 0.26's overflow error checked on the prompt text names characters, not tokens; it is now
+  refitted like the others (to a conservative estimate of the input, the engine's token check then names the exact
+  length) instead of failing the trial as `context_overflow` (every request with the default max output tokens).
+  Its token check counts at most context - max_tokens + 1 tokens and names that as "at least N": a lower bound,
+  now doubled at each refit (one token's worth per refit ran out of refits).
 - Site: the chart names a model once when it shows three or more effort levels (the name was repeated on every
   segment between them).
 - Preset for `thinkingmachines/Inkling-2-Small` (served: sglang / vllm / hf), family `inkling-2` with temperature 1.0

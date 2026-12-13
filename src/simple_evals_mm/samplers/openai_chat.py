@@ -71,8 +71,10 @@ _CTX_RES = (
                r"(?P<inp>\d+) tokens from the input"),
     # vLLM: "This model's maximum context length is 8192 tokens. However, you requested 8192 output tokens and your
     # prompt contains 1000 input tokens, for a total of 9192 tokens."
+    # vLLM 0.26 tokenizes at most (context - max_tokens + 1) tokens and says "at least" that many: a lower bound only,
+    # doubled by _fit_max_tokens (else each refit lowers max_tokens by one token's worth and the refits run out)
     re.compile(r"maximum context length is (?P<ctx>\d+) tokens\. However, you requested \d+ output tokens and your "
-               r"prompt contains (?:at least )?(?P<inp>\d+) input tokens"),
+               r"prompt contains (?P<atleast>at least )?(?P<inp>\d+) input tokens"),
     # vLLM, the input alone is too long (never refitted): "The input (293266 tokens) is longer than the model's context
     # length (262144 tokens)."
     re.compile(r"The input \((?P<inp>\d+) tokens\) is longer than the model\W{1,3}s context length \((?P<ctx>\d+) tokens\)"),
@@ -81,6 +83,13 @@ _CTX_RES = (
     re.compile(r"maximum context length is (?P<ctx>\d+) tokens\. However, you requested about \d+ tokens "
                r"\((?P<inp>\d+) of text input"),
 )
+# (context) of vLLM's check of the prompt TEXT before tokenizing (vLLM 0.26, renderers/params.py), which names its
+# length in characters, not tokens: "This model's maximum context length is 16384 tokens. However, you requested 16384
+# output tokens and your prompt contains 171 characters (more than 0 characters, which is the upper bound for 0 input
+# tokens)." The input is the conservative estimate (_estimate_input_tokens); the engine's token check then names the
+# exact length if the estimate was low
+_CTX_CHARS_RES = (re.compile(r"maximum context length is (?P<ctx>\d+) tokens\. However, you requested \d+ output tokens "
+                             r"and your prompt contains \d+ characters"),)
 # (context, input + max_tokens) of an overflow error that names the total only: Moonshot (Kimi) "Your request exceeded
 # model token limit: 1048576 (requested: 1066872)"; the input is the total minus the max_tokens sent
 _TOTAL_RES = (re.compile(r"exceeded model token limit: (?P<ctx>\d+) \(requested: (?P<total>\d+)\)"),)
@@ -114,10 +123,15 @@ def _fit_max_tokens(err: str, max_tokens: int, margin: int = 16, floor: int = 25
     `overflow`: the caller knows the error is an overflow (OpenRouter's routing 404, errors.router_context_filtered)."""
     m = next((m for r in _CTX_RES if (m := r.search(err))), None)
     t = None if m else next((t for r in _TOTAL_RES if (t := r.search(err))), None)
+    c = None if m or t else next((c for r in _CTX_CHARS_RES if (c := r.search(err))), None)
     if m:
         ctx, inp = int(m["ctx"]), int(m["inp"])
+        if m.groupdict().get("atleast"):
+            inp = max(2 * inp, estimate or 0)
     elif t:
         ctx, inp = int(t["ctx"]), int(t["total"]) - max_tokens
+    elif c and estimate is not None:
+        ctx, inp = int(c["ctx"]), estimate
     elif context and estimate is not None and (overflow or errors.classify_error(err) == errors.CONTEXT_OVERFLOW):
         ctx, inp = int(context), estimate
     else:
@@ -640,7 +654,7 @@ class OpenAIChatSampler(Sampler):
                     ep = self.endpoint_info or {}
                     ctx = None if served else (ep.get("context_length") or ep.get("catalog_context_length"))
                     fitted = _fit_max_tokens(str(e), body[s.max_tokens_field], context=ctx,
-                                             estimate=_estimate_input_tokens(api_messages) if ctx else None)
+                                             estimate=_estimate_input_tokens(api_messages))
                 if fitted is not None:
                     print(f"[WARN] context overflow: max_tokens {body[s.max_tokens_field]} -> {fitted}")
                     body[s.max_tokens_field] = fitted
