@@ -748,6 +748,9 @@ def test_vllm_omni_cli_and_molmo3_server_args():
     assert serve.parse_server_args(["max_crops=24", "uint8_resize=false"]) == {"max_crops": 24, "uint8_resize": False}
     with pytest.raises(serve.ServeError, match="not a server-side key of sglang"):
         serve.engine_flags("sglang", {"max_crops": 24})
+    with pytest.raises(serve.ServeError, match="num_replicas"):
+        serve.build_argv("vllm", "/v/bin/python", "m", host="h", port=1, dp=8, tp=1, chat_template="t",
+                         deterministic=False, server_args={}, extra=["--omni"])
 
 
 def test_vllm_omni_record_verified_when_installed(tmp_path):

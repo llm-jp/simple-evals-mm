@@ -525,6 +525,12 @@ def test_served_overflow_refit():
           "prompt contains 1000 input tokens, for a total of 33768 tokens.")
     assert _fit_max_tokens(sg, 32768) == _fit_max_tokens(vl, 32768) == 32768 - 1000 - 16
     assert _fit_max_tokens(vl.replace("1000 input", "32700 input"), 32768) is None  # no room: context_overflow
+    # vLLM 0.26 checks the prompt text before tokenizing and names characters: refitted to the conservative estimate
+    chars = ("This model's maximum context length is 16384 tokens. However, you requested 16384 output tokens and your "
+             "prompt contains 171 characters (more than 0 characters, which is the upper bound for 0 input tokens).")
+    assert _fit_max_tokens(chars, 16384, estimate=100) == 16384 - 100 - 16
+    assert _fit_max_tokens(chars, 16384) is None  # no estimate: no refit
+    assert _fit_max_tokens(chars, 16384, estimate=16300) is None  # no room: context_overflow
 
 
 # OpenRouter error texts for google/gemma-4-31b-it pinned to crusoe/bf16 (context 262144, max_completion_tokens 262141),

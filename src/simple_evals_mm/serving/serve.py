@@ -147,6 +147,9 @@ def build_argv(engine: str, python: str, model: str, *, host: str, port: int, dp
     elif engine == "vllm":
         # `--omni` (an extra engine arg): vllm-omni's own CLI, which plain `vllm serve` does not accept
         cli = "vllm-omni" if "--omni" in extra else "vllm"
+        if cli == "vllm-omni" and dp != 1:  # vLLM's data parallelism never starts under vllm-omni 0.26 (1/N ranks join)
+            raise ServeError("--omni: vllm-omni replicates a stage itself; use --dp 1 and pass "
+                             "--stage-overrides '{\"0\": {\"num_replicas\": N, \"devices\": \"0,...,N-1\"}}' after --")
         argv = [os.path.join(os.path.dirname(python), cli), "serve", model, "--host", host, "--port", str(port),
                 "--data-parallel-size", str(dp), "--tensor-parallel-size", str(tp), "--chat-template", chat_template]
         if deterministic:
