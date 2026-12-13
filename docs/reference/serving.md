@@ -24,7 +24,11 @@ engine is refused (the files are listed) unless a requested `--patch` provides e
 **Patches** live in `src/simple_evals_mm/serving/patches/<name>/` and are loaded through a `PYTHONPATH` overlay, so the
 engine's venv is never modified. Registered: `llmjpvl_sglang` (LLM-jp-4-VL on SGLang 0.5.23, [LLM-jp
 models](../models/llm-jp.md)) and the Gemma 3/4 fixes `sglang_pr43753` (SGLang 0.5.17), `sglang_pr43753_full` and
-`sglang_pr47809` (SGLang 0.5.23); each patch's `patch.json` says what it fixes and for which engine versions.
+`sglang_pr47809` (SGLang 0.5.23), and `molmo3_vllm` (Ai2's molmo3-vllm plugin for Molmo3 on vLLM 0.26.0 with
+vllm-omni, [Local models](../models/local-models.md#molmo3-8b)); each patch's `patch.json` says what it fixes and for
+which engine versions. A plugin patch may carry its package's dist-info, so the engine's entry-point plugins find it
+without installing it. vllm-omni, when the vLLM venv has it, is RECORD-verified with vLLM (`-- --omni` launches
+`vllm-omni serve`).
 
 **Chat template.** Always passed explicitly: by default the model snapshot's own template, so the engine never picks
 a built-in one; `--chat-template FILE` overrides it.

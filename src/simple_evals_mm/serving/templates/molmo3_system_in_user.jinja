@@ -1,0 +1,77 @@
+{#- simple-evals-mm: allenai/Molmo3-8B's chat_template.jinja (revision db451fd, sha256 ca888175...), changed only so a
+    leading system message is accepted: its text is prepended to the first user message, followed by a blank line
+    (the original refuses any role other than user / assistant). Every conversation without a system message renders
+    exactly as with the original. -#}
+{%- set system_text = namespace(value='') -%}
+{%- if messages and messages[0]['role'] == 'system' -%}
+    {%- if messages[0]['content'] is string -%}
+        {%- set system_text.value = messages[0]['content'] + '\n\n' -%}
+    {%- else -%}
+        {%- set system_text.value = messages[0]['content'] | selectattr('type', 'equalto', 'text') | map(attribute='text') | join('') + '\n\n' -%}
+    {%- endif -%}
+    {%- set messages = messages[1:] -%}
+{%- endif -%}
+{#- Count the images of the conversation. If there are more than one, each is prefixed with "Image <n>" -#}
+{%- set counts = namespace(images=0, image=0) -%}
+{%- for message in messages -%}
+    {%- if message['content'] is not string -%}
+        {%- for item in message['content'] -%}
+            {%- if item['type'] == 'image' -%}
+                {%- set counts.images = counts.images + 1 -%}
+            {%- endif -%}
+        {%- endfor -%}
+    {%- endif -%}
+{%- endfor -%}
+
+{%- for message in messages -%}
+    {%- if (message['role'] == 'user') != (loop.index0 % 2 == 0) or message['role'] not in ['user', 'assistant'] -%}
+        {{- raise_exception('Conversation roles must alternate user/assistant/user/assistant/...') -}}
+    {%- endif -%}
+
+    {%- set text = namespace(value='') -%}
+    {%- if message['content'] is string -%}
+        {%- set text.value = message['content'] -%}
+    {%- else -%}
+        {%- for item in message['content'] -%}
+            {%- if item['type'] == 'image' -%}
+                {%- set counts.image = counts.image + 1 -%}
+                {%- if counts.images > 1 -%}
+                    {%- set text.value = text.value + 'Image ' + counts.image|string -%}
+                {%- endif -%}
+                {%- set text.value = text.value + '<|image|>' -%}
+            {%- elif item['type'] == 'video' -%}
+                {%- set text.value = text.value + '<|video|>' -%}
+            {%- elif item['type'] == 'text' -%}
+                {%- if item['style'] is defined and item['style'] -%}
+                    {%- set text.value = text.value + item['style'] + ': ' + item['text'] -%}
+                {%- else -%}
+                    {%- set text.value = text.value + item['text'] -%}
+                {%- endif -%}
+            {%- elif item['type'] == 'points' -%}
+                {%- set coords = namespace(value='') -%}
+                {%- for coordinate in item['coordinates'] -%}
+                    {%- set coords.value = coords.value + '<|POINT_PATCH|><|POINT_SUBPATCH|><|POINT_LOC|>' + loop.index|string -%}
+                {%- endfor -%}
+                {%- set tag = '<points coords="' + coords.value + '<|POINT_PATCH|>"' -%}
+                {%- if item['label'] is defined and item['label'] -%}
+                    {%- set text.value = text.value + tag + '>' + item['label'] + '</points>' -%}
+                {%- else -%}
+                    {%- set text.value = text.value + tag + '/>' -%}
+                {%- endif -%}
+            {%- endif -%}
+        {%- endfor -%}
+    {%- endif -%}
+
+    {%- if message['role'] == 'user' -%}
+        {%- if not loop.first -%}
+            {{- '<|im_end|>\n' -}}
+        {%- endif -%}
+        {{- '<|im_start|>user\n' + (system_text.value if loop.first else '') + text.value + '<|im_end|>\n' -}}
+    {%- else -%}
+        {{- '<|im_start|>assistant\n' + text.value -}}
+    {%- endif -%}
+{%- endfor -%}
+
+{%- if add_generation_prompt -%}
+    {{- '<|im_start|>assistant\n' -}}
+{%- endif -%}

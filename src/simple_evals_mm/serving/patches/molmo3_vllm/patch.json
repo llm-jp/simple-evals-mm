@@ -1,0 +1,34 @@
+{
+  "name": "molmo3_vllm",
+  "upstream_ref": "https://github.com/allenai/molmo3-vllm/tree/8f1c3199239150aaba7f85d7329e95e0007accd3",
+  "description": "Molmo3 (allenai/Molmo3-8B, Molmo3-4B) on vLLM 0.26.0 + vllm-omni 0.26.0: Ai2's molmo3-vllm plugin at commit 8f1c319 (Apache-2.0, LICENSE), its molmo3_vllm package copied unchanged. A plugin, no engine file changed. The package is not installed in the engine venv: the plugin root carries the package's dist-info (METADATA, entry_points.txt), so vLLM's `vllm.general_plugins` and vllm-omni's `vllm_omni.general_plugins` entry points find molmo3_vllm.plugin:register in every engine process, as `pip install molmo3-vllm` would. At registration the plugin patches vLLM / vllm-omni in memory (image split across prefill chunks, single-stage payload, KV cache sizing, model runner, max_completion_tokens) and forces PIECEWISE CUDA graphs with prefix caching off (molmo3-vllm README). Serve with `vllm-omni serve ... --omni` (sem serve vllm ... -- --omni).",
+  "engine": "vllm",
+  "engine_versions": [
+    "0.26.0"
+  ],
+  "files": [],
+  "plugin": {
+    "root": "plugin",
+    "files": [
+      "molmo3_vllm/__init__.py",
+      "molmo3_vllm/config.py",
+      "molmo3_vllm/crop_layout.py",
+      "molmo3_vllm/document.py",
+      "molmo3_vllm/grounding.py",
+      "molmo3_vllm/mask_modules.py",
+      "molmo3_vllm/model.py",
+      "molmo3_vllm/pipeline.py",
+      "molmo3_vllm/plugin.py",
+      "molmo3_vllm/processing.py",
+      "molmo3_vllm/scheduler.py",
+      "molmo3_vllm/serving.py",
+      "molmo3_vllm/state.py",
+      "molmo3_vllm/step_tokens.py",
+      "molmo3_vllm/tokenizer.py",
+      "molmo3_vllm/weights.py",
+      "molmo3_vllm-0.1.0.dist-info/METADATA",
+      "molmo3_vllm-0.1.0.dist-info/entry_points.txt"
+    ],
+    "startup": "molmo3_vllm"
+  }
+}

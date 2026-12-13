@@ -59,7 +59,8 @@ REPORTS = ("leaderboard", "results", "analysis", "capability", "quality", "publi
            "compare")
 NEUTRAL = ("store", "cli", "checks", "derive", "provenance", "runner", "datalock", "dataset_admin", "parity",
            "serving", "serving.serve", "serving.manifest", "serving.stack", "samplers.presets", *REPORTS)
-NEUTRAL_PREFIXES = ("serving/patches/",)
+# serving/templates/: chat templates passed to `sem serve --chat-template` (their sha256 is in the manifest digest)
+NEUTRAL_PREFIXES = ("serving/patches/", "serving/templates/")
 NEUTRAL_FILES = ("py.typed",)
 
 

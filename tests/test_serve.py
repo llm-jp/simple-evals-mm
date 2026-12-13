@@ -735,3 +735,52 @@ def test_llmjpvl_sglang_patch_loads():
     p = stack.load_patch("llmjpvl_sglang")
     assert p["plugin"]["startup"] == "llmjpvl_sglang.register" and "llmjpvl_sglang/models/llmjpvl.py" in p["plugin"]["files"]
     assert p["plugin"]["env"] == {"SGLANG_EXTERNAL_MODEL_PACKAGE": "llmjpvl_sglang.models"} and p["files"] == {}
+
+
+def test_vllm_omni_cli_and_molmo3_server_args():
+    """`--omni` (Molmo3's vllm-omni) launches vllm-omni's CLI; max_crops / uint8_resize go into --mm-processor-kwargs
+    and are vLLM-only."""
+    argv, _ = serve.build_argv("vllm", "/v/bin/python", "m", host="h", port=1, dp=1, tp=1, chat_template="t",
+                               deterministic=False, server_args={"max_crops": 24, "uint8_resize": False},
+                               extra=["--omni"])
+    assert argv[:3] == ["/v/bin/vllm-omni", "serve", "m"] and argv[-1] == "--omni"
+    assert json.loads(argv[argv.index("--mm-processor-kwargs") + 1]) == {"max_crops": 24, "uint8_resize": False}
+    assert serve.parse_server_args(["max_crops=24", "uint8_resize=false"]) == {"max_crops": 24, "uint8_resize": False}
+    with pytest.raises(serve.ServeError, match="not a server-side key of sglang"):
+        serve.engine_flags("sglang", {"max_crops": 24})
+
+
+def test_vllm_omni_record_verified_when_installed(tmp_path):
+    """vllm-omni runs inside the vLLM engine: RECORD-verified (and its version recorded) when the venv has it; a plain
+    vLLM venv is checked as before."""
+    d = tmp_path / "vllm_venv"
+    venv.create(d, with_pip=False, symlinks=True)
+    site = stack.site_packages(str(d))
+    _dist(site, "vllm", "0.26.0", {"vllm/__init__.py": ""})
+    _dist(site, "transformers", "5.26.0", {"transformers/__init__.py": ""})
+    plain = stack.engine_identity("vllm", str(d))
+    assert plain["record"]["verified"] == ["vllm", "transformers"] and plain["record"]["ok"]
+    _dist(site, "vllm-omni", "0.26.0", {"vllm_omni/__init__.py": ""})
+    ident = stack.engine_identity("vllm", str(d), ["molmo3_vllm"])
+    assert ident["record"]["verified"] == ["vllm", "transformers", "vllm-omni"] and ident["record"]["ok"]
+    assert ident["packages"]["vllm-omni"] == "0.26.0" and ident["installed_sha256"] != plain["installed_sha256"]
+    assert ident["patches"][0]["name"] == "molmo3_vllm"
+    with open(os.path.join(site, "vllm_omni", "__init__.py"), "w") as f:
+        f.write("edited = True\n")
+    assert stack.engine_identity("vllm", str(d))["record"]["edited"] == ["vllm-omni: vllm_omni/__init__.py"]
+
+
+def test_molmo3_vllm_patch_entry_points(tmp_path, engine_venv):
+    """The vendored molmo3-vllm plugin: every file hashed, and with the plugin root on sys.path (the overlay) its
+    dist-info exposes the vLLM / vllm-omni entry points that register the model, without installing the package."""
+    p = stack.load_patch("molmo3_vllm")
+    assert p["engine"] == "vllm" and p["engine_versions"] == ["0.26.0"] and p["plugin"]["startup"] == "molmo3_vllm"
+    assert "molmo3_vllm/model.py" in p["plugin"]["files"] and "molmo3_vllm-0.1.0.dist-info/entry_points.txt" in p["plugin"]["files"]
+    overlay = stack.write_overlay(str(tmp_path / "overlay"), [p])
+    code = ("from importlib.metadata import entry_points; "
+            "print(sorted(f'{e.group}={e.value}' for g in ('vllm.general_plugins', 'vllm_omni.general_plugins') "
+            "for e in entry_points(group=g) if e.name == 'molmo3'))")
+    out = subprocess.run([stack.venv_python(engine_venv), "-c", code], env={"PYTHONPATH": overlay, "PATH": os.environ["PATH"]},
+                         capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == ("['vllm.general_plugins=molmo3_vllm.plugin:register', "
+                                  "'vllm_omni.general_plugins=molmo3_vllm.plugin:register']")
