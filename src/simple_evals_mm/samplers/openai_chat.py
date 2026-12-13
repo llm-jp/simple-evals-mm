@@ -71,8 +71,10 @@ _CTX_RES = (
                r"(?P<inp>\d+) tokens from the input"),
     # vLLM: "This model's maximum context length is 8192 tokens. However, you requested 8192 output tokens and your
     # prompt contains 1000 input tokens, for a total of 9192 tokens."
+    # vLLM 0.26 tokenizes at most (context - max_tokens + 1) tokens and says "at least" that many: a lower bound only,
+    # doubled by _fit_max_tokens (else each refit lowers max_tokens by one token's worth and the refits run out)
     re.compile(r"maximum context length is (?P<ctx>\d+) tokens\. However, you requested \d+ output tokens and your "
-               r"prompt contains (?:at least )?(?P<inp>\d+) input tokens"),
+               r"prompt contains (?P<atleast>at least )?(?P<inp>\d+) input tokens"),
     # vLLM, the input alone is too long (never refitted): "The input (293266 tokens) is longer than the model's context
     # length (262144 tokens)."
     re.compile(r"The input \((?P<inp>\d+) tokens\) is longer than the model\W{1,3}s context length \((?P<ctx>\d+) tokens\)"),
@@ -124,6 +126,8 @@ def _fit_max_tokens(err: str, max_tokens: int, margin: int = 16, floor: int = 25
     c = None if m or t else next((c for r in _CTX_CHARS_RES if (c := r.search(err))), None)
     if m:
         ctx, inp = int(m["ctx"]), int(m["inp"])
+        if m.groupdict().get("atleast"):
+            inp = max(2 * inp, estimate or 0)
     elif t:
         ctx, inp = int(t["ctx"]), int(t["total"]) - max_tokens
     elif c and estimate is not None:
