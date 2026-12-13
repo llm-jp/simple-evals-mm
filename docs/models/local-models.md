@@ -133,7 +133,10 @@ keys set the image preprocessing: `max_crops=24` (the checkpoint's default is 8;
 `uint8_resize=false` (the float32 resize of training instead of the plugin's faster uint8 one):
 
 vLLM's data parallelism does not start under vllm-omni (`sem serve` refuses `--dp` above 1 with `--omni`):
-vllm-omni replicates the model's stage itself, one replica per GPU, given as `--stage-overrides` after `--`:
+vllm-omni replicates the model's stage itself, one replica per GPU, given as `--stage-overrides` after `--`.
+`CUDA_VISIBLE_DEVICES` must list integer indices: given GPU UUIDs (as some schedulers set it, ABCI among them),
+vllm-omni's start-up lock takes every replica for device 0 and they time out one after another. Set it before
+serving, e.g. `export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7`.
 
 ```bash
 sem serve vllm allenai/Molmo3-8B --engine-venv /path/to/vllm-molmo3-venv \
