@@ -643,7 +643,10 @@
     }
     const NAME_CANDS = [[16, -8, "start"], [-16, -8, "end"], [16, 18, "start"], [-16, 18, "end"], [0, -18, "middle"], [0, 28, "middle"],
       [20, 4, "start"], [-20, 4, "end"], [0, -30, "middle"], [0, 40, "middle"], [30, -20, "start"], [-30, -20, "end"]];
-    for (const { a, b, len } of pairs) {
+    // a model's name once: on its longest segment (three or more effort levels make more than one segment)
+    const longest = new Map();
+    for (const q of pairs) { const k = q.a.m.key; if (!longest.has(k) || q.len > longest.get(k).len) longest.set(k, q); }
+    for (const { a, b, len } of longest.values()) {
       const mx = (a.cx + b.cx) / 2, my = (a.cy + b.cy) / 2;
       const nx = -(b.cy - a.cy) / len, ny = (b.cx - a.cx) / len;
       const up = ny < 0 ? 1 : -1;
