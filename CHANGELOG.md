@@ -7,6 +7,8 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site: the chart names a model once when it shows three or more effort levels (the name was repeated on every
+  segment between them).
 - Preset for `thinkingmachines/Inkling-2-Small` (served: sglang / vllm / hf), family `inkling-2` with temperature 1.0
   (the card and its generation config recommend no sampling); the card's PerceptionBench, BabyVision, ScreenSpot
   Pro, OmniDocBench, MMMU Pro, CharXiv, ZeroBench, HLE-Diamond and HLE (text only) values in
