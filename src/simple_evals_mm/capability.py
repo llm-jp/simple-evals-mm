@@ -354,6 +354,7 @@ def counted(spec: dict, results_dir: str, settings: list[dict]) -> tuple[list[st
     from simple_evals_mm import leaderboard as lb
 
     subsets = {s["key"]: set(s.get("subsets") or {}) for s in settings}
+    no_eci = lb.no_eci_settings(spec)  # shown but not in SEM-ECI: not counted by the breadth gate
     have: dict[str, set[str]] = {}
     for name in spec["tasks"]:
         p = os.path.join(results_dir, "matrix", f"{name}.json")
@@ -362,7 +363,7 @@ def counted(spec: dict, results_dir: str, settings: list[dict]) -> tuple[list[st
         with open(p, encoding="utf-8") as f:
             mat = json.load(f)
         for ci, k in enumerate(mat["settings"]):
-            if name not in subsets.get(k, ()) and any(row[ci] and row[ci][0] is not None for row in mat["cells"]):
+            if k not in no_eci and name not in subsets.get(k, ()) and any(row[ci] and row[ci][0] is not None for row in mat["cells"]):
                 have.setdefault(name, set()).add(k)
     status = lb.eci_status(spec, have)
     return [k for k in spec["tasks"] if status[k]["eci"]], status
@@ -386,7 +387,9 @@ def build_js(spec_path: str, results_dir: str, out: str, anchors: tuple[str, str
     # text-only models: out of "all" and "multimodal"; a Text value from the fixed-item refit (their HLE-Diamond /
     # JFinBench are those benchmarks' text questions)
     text_only = {s["key"] for s in settings if models.get(s["key"].split("__")[0], {}).get("text_only")}
-    plan = {ik: (kind, set() if kind == "text" else text_only) for ik, (_, kind) in INDICES.items()}
+    # settings the spec leaves out of SEM-ECI (`eci: false`): in no index (no value, not in the fit)
+    no_eci = lb.no_eci_settings(spec)
+    plan = {ik: (kind, (set() if kind == "text" else text_only) | no_eci) for ik, (_, kind) in INDICES.items()}
     indices = run(results_dir, benches, anchors, n_boot=n_boot, indices=plan, adjusted=adjusted)
     for ik, (label, kind) in INDICES.items():
         res, exclude = indices[ik], plan[ik][1]

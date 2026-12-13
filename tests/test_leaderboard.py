@@ -376,7 +376,7 @@ def test_data_js_has_the_keys_the_page_reads(lb):
 
     check("D", data, extra=optional)
     check("SITE", data["site"])
-    check("m", row, extra={"note"})  # an optional spec field (a line in the details)
+    check("m", row, extra={"note", "mid"})  # optional: a spec field (a line in the details); the levels between (3+)
     check("lvl", lvl)
     # a text-only subset cell only (test_subset_column_is_marked_and_left_out_of_aggregates); a cell shown with excluded
     # trials (test_allow_excluded_shows_a_cell_with_excluded_trials_and_the_reason)
@@ -409,7 +409,7 @@ def test_served_job_needs_a_matching_manifest_digest():
 
 def test_committed_spec_loads(tmp_path):
     spec = leaderboard.load_spec(os.path.join(SITE, "leaderboard.yaml"))
-    assert spec["models"] and all(len(m["settings"]) in (1, 2) for m in spec["models"])
+    assert spec["models"] and all(len(m["settings"]) >= 1 for m in spec["models"])
     data, report = leaderboard.build(os.path.join(SITE, "leaderboard.yaml"), jobs_dir=str(tmp_path), repo="/nonexistent")
     assert data["models"] == [] and report["refused"]
     assert all("not found" in r["reasons"][0] or r["reasons"][0].startswith("excluded by the leaderboard spec")
@@ -643,3 +643,34 @@ def test_results_write_the_eci_matrix_of_an_adjusted_dataset(lb, monkeypatch, tm
     assert by(eci) == {"2+2?": 1.0, "3+3?": 0.0, "cut": None}  # the cut-off trials are missing, not 0
     rows = [r for f in (out / "trials" / "arith" / "s").iterdir() for r in json.loads(f.read_text())["rows"]]
     assert rows and all("e" not in r for r in rows)
+
+
+def test_three_settings_and_a_setting_left_out_of_sem_eci(lb, tmp_path):
+    """A row with three settings: `low` / `max` keep the two-setting shape and `mid` lists the one between; a setting
+    with `eci: false` is shown (with its Overall) but does not count toward the breadth gate."""
+    for name in ("a", "b", "c"):
+        assert lb["run_lb"](name) == 0
+    p = lb["spec"]([{"label": "low", "job": "a"}, {"label": "medium", "job": "b", "eci": False},
+                    {"label": "high", "job": "c"}])
+    _edit_json(p, lambda d: d.update(sem_eci={"anchors": ["m__high", "m__low"], "min_settings": 3}))
+    data, report = lb["build"](p)
+    assert not report["refused"]
+    row = data["models"][0]
+    assert (row["lowLabel"], row["maxLabel"]) == ("low", "high") and [lv["label"] for lv in row["mid"]] == ["medium"]
+    assert row["mid"][0]["eci"] is False and "eci" not in row["max"]
+    assert leaderboard.row_levels(row) == [row["low"], row["mid"][0], row["max"]]
+    # medium is not counted: arith has 2 of the 3 settings the gate needs, so it is held back (and Overall is empty)
+    t = data["tasks"][0]
+    assert t["eci"] is False and "run on 2 setting(s)" in t["eci_reason"]
+    _edit_json(p, lambda d: d.update(sem_eci={"anchors": ["m__high", "m__low"], "min_settings": 2}))
+    data, _ = lb["build"](p)
+    assert data["tasks"][0]["eci"] is True
+    assert all(lv["benchmarks"]["Overall"]["score"] is not None for lv in leaderboard.row_levels(data["models"][0]))
+    assert leaderboard.no_eci_settings(leaderboard.load_spec(p)) == {"m__medium"}
+
+
+def test_setting_labels_unique_and_eci_bool(lb):
+    with pytest.raises(leaderboard.SpecError, match="unique"):
+        leaderboard.load_spec(lb["spec"]([{"label": "low", "job": "a"}, {"label": "low", "job": "b"}]))
+    with pytest.raises(leaderboard.SpecError, match="must be a bool"):
+        leaderboard.load_spec(lb["spec"]([{"label": "low", "job": "a", "eci": "no"}]))
