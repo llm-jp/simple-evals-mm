@@ -17,12 +17,14 @@ window.LB_LOGOS = {
  "images": {
   "zai": "assets/zai-logo.png",
   "google": "assets/google-g.svg",
-  "llmjp": "assets/llm-jp-logo.png"
+  "llmjp": "assets/llm-jp-logo.png",
+  "inkling": "assets/inkling-logo.png"
  },
  "logoColors": {
   "zai": "#1a1a1a",
   "google": "#4285F4",
   "llmjp": "#2563EB",
+  "inkling": "#000000",
   "anthropic": "#191919",
   "openai": "#000000",
   "googlegemini": "#8E75B2",

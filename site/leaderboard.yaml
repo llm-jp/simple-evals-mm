@@ -635,6 +635,7 @@ models:
     name: "Inkling 2 Mini"
     released: "2026-11-20"  # Inkling-2-Mini card, "Date of release: November 20, 2026"
     dev: "Thinking Machines Lab"
+    logo: inkling
     type: open
     params: {active: "3.4", total: "26.4"}  # B; Inkling-2-Mini card: 26.4B, 3.4B active (5.4B effective with the looped layers)
     model: sglang/thinkingmachines/Inkling-2-Mini

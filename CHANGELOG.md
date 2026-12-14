@@ -7,6 +7,7 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site: Thinking Machines Lab logo (the Inkling mark) for Inkling 2 Mini.
 - Preset for `allenai/Molmo3-8B` (served; family `molmo3`: greedy as the card and its generation config, no effort
   control), on vLLM 0.26.0 + vllm-omni 0.26.0 with Ai2's molmo3-vllm plugin as the new serving patch `molmo3_vllm`
   (commit 8f1c319, vendored unchanged; its dist-info exposes the plugin's entry points without installing it).
