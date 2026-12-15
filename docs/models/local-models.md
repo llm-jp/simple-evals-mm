@@ -133,7 +133,8 @@ budgets 50, 75 and 100 of the prompt's `Reasoning Effort` line (default `high`).
 Hopper has no FP4 tensor cores: there the `flashinfer_mxfp4` backend multiplies the MXFP4 expert weights with BF16
 activations (W4A16), while DeepSeek's reference kernels and Blackwell quantize the activations to FP8 first. The
 outputs are close to the reference numerics, not bit-exact. The engram tables (about 189 GiB) are sharded over the
-8 GPUs.
+8 GPUs. Their NVLink check reads `CUDA_VISIBLE_DEVICES` as integer indices: where the scheduler sets GPU UUIDs (ABCI),
+every rank fails at start-up, so set e.g. `export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7` before serving.
 
 ### Molmo3-8B
 
