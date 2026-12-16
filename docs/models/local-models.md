@@ -110,6 +110,37 @@ copy. The efforts are the chat template's `reasoning_effort` (`none` to `max`; `
 default `high`); neither the card nor the generation config recommends sampling, so the preset uses temperature 1.0
 (Inkling 2 Mini's generation config).
 
+### DeepSeek-V4.1-Flash-1214
+
+DeepSeek-V4.1-Flash-1214 (763B in total, image and text input) has the architecture, config and tokenizer of
+DeepSeek-V4.1-Flash. It runs on the Qwen4 build of SGLang above (commit b69214f), which already supports
+`deepseek_v41`. The checkpoint is about 510 GB: FP8 dense weights (32 x 32 blocks with UE8M0 scales) and FP4
+routed experts. It runs on one node of 8 H200:
+
+```bash
+sem serve sglang deepseek-ai/DeepSeek-V4.1-Flash-1214 \
+    --engine-venv /path/to/sglang-qwen4-venv --tp 8 --health-timeout 7200 \
+    --manifest jobs/_servers/dsv41-1214.json \
+    -- --ep-size 8 --reasoning-parser deepseek-v41 \
+    --moe-runner-backend flashinfer_mxfp4 \
+    --mem-fraction-static 0.78 --max-running-requests 128
+```
+
+With SGLang's default memory fraction the KV pool takes all but about 4 GB of each GPU, and the first batch with long
+prompts runs out of memory in the sparse-attention indexer (its prefill logits); 0.78 leaves room for it.
+
+SGLang builds the prompt with DeepSeek's `deepseek-recipe` library (0.2.0), the encoding of the model's `encoding/`
+folder; it does not use the snapshot's Jinja template, which the card calls a reference only. `thinking` comes from
+the chat-template arguments and the effort from the request's `reasoning_effort`: `low`, `high` and `max` are the
+budgets 50, 75 and 100 of the prompt's `Reasoning Effort` line (default `high`). The card recommends temperature
+1.0 and top_p 1.0; the preset sends both.
+
+Hopper has no FP4 tensor cores: there the `flashinfer_mxfp4` backend multiplies the MXFP4 expert weights with BF16
+activations (W4A16), while DeepSeek's reference kernels and Blackwell quantize the activations to FP8 first. The
+outputs are close to the reference numerics, not bit-exact. The engram tables (about 189 GiB) are sharded over the
+8 GPUs. Their NVLink check reads `CUDA_VISIBLE_DEVICES` as integer indices: where the scheduler sets GPU UUIDs (ABCI),
+every rank fails at start-up, so set e.g. `export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7` before serving.
+
 ### Molmo3-8B
 
 Ai2's Molmo3-8B: VLM training on Ai2's open data and code, over an open-weight LLM (Qwen3-8B) and the SigLIP 2
