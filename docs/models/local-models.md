@@ -121,8 +121,13 @@ routed experts. It runs on one node of 8 H200:
 sem serve sglang deepseek-ai/DeepSeek-V4.1-Flash-1214 \
     --engine-venv /path/to/sglang-qwen4-venv --tp 8 --health-timeout 7200 \
     --manifest jobs/_servers/dsv41-1214.json \
-    -- --ep-size 8 --reasoning-parser deepseek-v41 --moe-runner-backend flashinfer_mxfp4
+    -- --ep-size 8 --reasoning-parser deepseek-v41 \
+    --moe-runner-backend flashinfer_mxfp4 \
+    --mem-fraction-static 0.78 --max-running-requests 128
 ```
+
+With SGLang's default memory fraction the KV pool takes all but about 4 GB of each GPU, and the first batch with long
+prompts runs out of memory in the sparse-attention indexer (its prefill logits); 0.78 leaves room for it.
 
 SGLang builds the prompt with DeepSeek's `deepseek-recipe` library (0.2.0), the encoding of the model's `encoding/`
 folder; it does not use the snapshot's Jinja template, which the card calls a reference only. `thinking` comes from
