@@ -159,7 +159,10 @@ uv pip install --python $V/bin/python "transformers==5.26.*"
 `-- --omni` makes `sem serve` launch `vllm-omni serve` (plain `vllm serve` cannot carry the model's grounding
 heads). The snapshot's chat template refuses a system message (HLE, AA-Omniscience send one), so the server is given
 `serving/templates/molmo3_system_in_user.jinja`: the same template, with a leading system message prepended to the
-first user message; any other conversation renders exactly as with the original. Two server-side `--model-arg`
+first user message. The original also refuses two consecutive messages of one role ("Conversation roles must
+alternate"; OpenAI-MRCR's conversations open with two user messages, the examples then the first ask): the template
+merges them into one turn, their contents joined by a blank line. Any conversation without a system message whose
+roles alternate renders exactly as with the original. Two server-side `--model-arg`
 keys set the image preprocessing: `max_crops=24` (the checkpoint's default is 8; the card evaluates with 24) and
 `uint8_resize=false` (the float32 resize of training instead of the plugin's faster uint8 one):
 
@@ -189,6 +192,9 @@ sem run -m vllm/allenai/Molmo3-8B -d countbenchqa,charxiv \
 The preset is greedy (the card's examples and `generation_config.json`) with no effort control: Molmo3 does not
 think and answers briefly. Its context is 16,384 tokens (`max_position_embeddings`), so long-context tasks
 (LongBench v2, MRCR, GraphWalks, AA-LCR) mostly exceed it, and an image takes up to about 2,800 tokens at 24 crops.
+A request that leaves no room for the output is re-sent with the room left (vLLM checks the prompt text first, then
+lowers max_tokens to the room the images leave; [Inference settings](../reference/inference-settings.md)), so
+prompts with many images (MuirBench, GDP.pdf) are answered unless the whole input is over 16,384 tokens.
 
 ## On a cluster
 

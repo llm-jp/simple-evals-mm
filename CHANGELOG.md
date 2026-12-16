@@ -7,6 +7,19 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Served vLLM: the context-overflow refit no longer gives up on prompts with several images. vLLM 0.26 checks the
+  prompt text before tokenizing it (and before its multimodal processor) and names its length in characters; the
+  refit counted 4096 tokens per image against that check, so with 4 or more images of a 16k context it found no room
+  and the trial ended `context_overflow` without the request being sent (Molmo3-8B: 1,796 of 2,600 MuirBench trials,
+  and GDP.pdf, PerceptionBench, MMMU-Pro, HLE-Diamond). vLLM's text checks (characters, "at least" N tokens) are now
+  refitted to the estimate of the text alone; vLLM lowers max_tokens to the room the images leave itself, and an
+  input over the context is still `context_overflow`. Other engines and OpenRouter are unchanged. The sampler module
+  changed: `sem run --from` reruns the trials of every openai_chat job generated before this change.
+- Molmo3-8B: the served chat template (`serving/templates/molmo3_system_in_user.jinja`) merges consecutive messages
+  of one role into one turn (joined by a blank line), which Ai2's template refuses: OpenAI-MRCR (two user messages
+  first) failed every request with "Conversation roles must alternate" (`provider_failed`). Other conversations
+  render as before; the template's sha256 is in the server manifest (a server with the new template is another
+  server for `sem jobs compare` / `sem run --from`).
 - OmniDocBench / MDPBench: the evaluator's per-page matching no longer deadlocks in its forked child. A child forked
   while another evaluator thread held an import lock (the first `multiprocessing` import of the evaluator's
   latex_to_text) waited for it forever, and the run was killed as stalled on every retry (Molmo3-8B, one attempt).

@@ -14,7 +14,9 @@ Retry behaviour is ported from the v0.4 samplers (sampler/openrouter_sampler.py,
     context; OpenRouter lowers it only by its own (low) estimate of the input, and the provider rejects input + max_tokens
     over the window. The same refit applies: the input length named in the error (the provider's, else OpenRouter's
     estimate), else the endpoint's context length and a conservative estimate of the input (UTF-8 bytes / 3, 4096 per
-    image); at most 3 refits, each lower than the last. An input longer than the context stays context_overflow;
+    image; vLLM's checks of the prompt text, which name characters or "at least" N tokens, count the text only: the
+    engine lowers max_tokens to the room the images leave itself); at most 3 refits, each lower than the last. An input
+    longer than the context stays context_overflow;
   * an upstream content refusal inside a 200 (OpenRouter error_type "content_policy_violation", or finish_reason
     "error" with a Gemini content stop as native_finish_reason, e.g. RECITATION): refused, not retried;
   * OpenRouter's 404 "No endpoints found" whose routing removed the pinned endpoint at its context-length step (by
@@ -86,8 +88,12 @@ _CTX_RES = (
 # (context) of vLLM's check of the prompt TEXT before tokenizing (vLLM 0.26, renderers/params.py), which names its
 # length in characters, not tokens: "This model's maximum context length is 16384 tokens. However, you requested 16384
 # output tokens and your prompt contains 171 characters (more than 0 characters, which is the upper bound for 0 input
-# tokens)." The input is the conservative estimate (_estimate_input_tokens); the engine's token check then names the
-# exact length if the estimate was low
+# tokens)." Both this check and the token check after it ("prompt contains [at least] N input tokens") see the prompt
+# text only, each image a placeholder: the multimodal processor runs after them, and then vLLM itself lowers max_tokens
+# to the context left by the whole input (images included; "Input length (N) exceeds model's maximum context length"
+# when the input alone is over it). So the input of these two errors is the conservative estimate of the TEXT
+# (_estimate_input_tokens(image_tokens=0)): with 4096 per image, 4 images of a 16k context left no room and the request
+# was never sent (Molmo3-8B, MuirBench)
 _CTX_CHARS_RES = (re.compile(r"maximum context length is (?P<ctx>\d+) tokens\. However, you requested \d+ output tokens "
                              r"and your prompt contains \d+ characters"),)
 # (context, input + max_tokens) of an overflow error that names the total only: Moonshot (Kimi) "Your request exceeded
@@ -101,8 +107,10 @@ ROUTER_BYTES_PER_TOKEN = 4
 ESTIMATE_IMAGE_TOKENS = 4096
 
 
-def _estimate_input_tokens(api_messages: list[dict], bytes_per_token: int = ESTIMATE_BYTES_PER_TOKEN) -> int:
-    """A conservative (high) estimate of a request's input tokens, for an overflow error that names no input length."""
+def _estimate_input_tokens(api_messages: list[dict], bytes_per_token: int = ESTIMATE_BYTES_PER_TOKEN,
+                           image_tokens: int = ESTIMATE_IMAGE_TOKENS) -> int:
+    """A conservative (high) estimate of a request's input tokens, for an overflow error that names no input length.
+    `image_tokens` per image (0: the text only, as vLLM's text and token checks see it)."""
     n = 0
     for m in api_messages:
         c = m.get("content")
@@ -111,27 +119,30 @@ def _estimate_input_tokens(api_messages: list[dict], bytes_per_token: int = ESTI
             if p.get("type") == "text":
                 n += len((p.get("text") or "").encode()) // bytes_per_token + 1
             elif p.get("type") == "image_url":
-                n += ESTIMATE_IMAGE_TOKENS
+                n += image_tokens
         n += 16 + len(json.dumps(m.get("tool_calls") or "").encode()) // bytes_per_token
     return n
 
 
 def _fit_max_tokens(err: str, max_tokens: int, margin: int = 16, floor: int = 256, context: int | None = None,
-                    estimate: int | None = None, overflow: bool = False):
+                    estimate: int | None = None, overflow: bool = False, text_estimate: int | None = None):
     """max_tokens that fits the context given an overflow error text, or None (no room, not an overflow). The input
     length is the one the error names; an overflow error that names none uses `context` and `estimate` (when given).
-    `overflow`: the caller knows the error is an overflow (OpenRouter's routing 404, errors.router_context_filtered)."""
+    vLLM's checks of the prompt text (characters, "at least" N tokens) use `text_estimate` (the text only), else
+    `estimate`. `overflow`: the caller knows the error is an overflow (OpenRouter's routing 404,
+    errors.router_context_filtered)."""
+    text_est = estimate if text_estimate is None else text_estimate
     m = next((m for r in _CTX_RES if (m := r.search(err))), None)
     t = None if m else next((t for r in _TOTAL_RES if (t := r.search(err))), None)
     c = None if m or t else next((c for r in _CTX_CHARS_RES if (c := r.search(err))), None)
     if m:
         ctx, inp = int(m["ctx"]), int(m["inp"])
         if m.groupdict().get("atleast"):
-            inp = max(2 * inp, estimate or 0)
+            inp = max(2 * inp, text_est or 0)
     elif t:
         ctx, inp = int(t["ctx"]), int(t["total"]) - max_tokens
-    elif c and estimate is not None:
-        ctx, inp = int(c["ctx"]), estimate
+    elif c and text_est is not None:
+        ctx, inp = int(c["ctx"]), text_est
     elif context and estimate is not None and (overflow or errors.classify_error(err) == errors.CONTEXT_OVERFLOW):
         ctx, inp = int(context), estimate
     else:
@@ -654,7 +665,8 @@ class OpenAIChatSampler(Sampler):
                     ep = self.endpoint_info or {}
                     ctx = None if served else (ep.get("context_length") or ep.get("catalog_context_length"))
                     fitted = _fit_max_tokens(str(e), body[s.max_tokens_field], context=ctx,
-                                             estimate=_estimate_input_tokens(api_messages))
+                                             estimate=_estimate_input_tokens(api_messages),
+                                             text_estimate=_estimate_input_tokens(api_messages, image_tokens=0))
                 if fitted is not None:
                     print(f"[WARN] context overflow: max_tokens {body[s.max_tokens_field]} -> {fitted}")
                     body[s.max_tokens_field] = fitted

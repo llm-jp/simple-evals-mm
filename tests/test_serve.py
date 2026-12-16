@@ -787,3 +787,35 @@ def test_molmo3_vllm_patch_entry_points(tmp_path, engine_venv):
                          capture_output=True, text=True, check=True)
     assert out.stdout.strip() == ("['vllm.general_plugins=molmo3_vllm.plugin:register', "
                                   "'vllm_omni.general_plugins=molmo3_vllm.plugin:register']")
+
+
+def test_molmo3_template_folds_system_and_merges_same_role():
+    """serving/templates/molmo3_system_in_user.jinja: alternating conversations render as with Ai2's template (a
+    leading system message prepended to the first user message); consecutive messages of one role are one turn, joined
+    by a blank line (OpenAI-MRCR opens with two user messages); any other order is still refused."""
+    jinja2 = pytest.importorskip("jinja2", reason="the hf-server extra is not installed (uv sync --extra hf-server)")
+    from jinja2.sandbox import ImmutableSandboxedEnvironment
+
+    def raise_exception(msg):
+        raise jinja2.TemplateError(msg)
+
+    path = os.path.join(os.path.dirname(serve.__file__), "templates", "molmo3_system_in_user.jinja")
+    env = ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True, extensions=["jinja2.ext.loopcontrols"])
+    env.globals["raise_exception"] = raise_exception
+    with open(path) as f:
+        tpl = env.from_string(f.read())
+
+    def render(*msgs):
+        return tpl.render(messages=list(msgs), add_generation_prompt=True)
+
+    img, u, a = {"type": "image"}, (lambda c: {"role": "user", "content": c}), (lambda c: {"role": "assistant", "content": c})
+    assert render(u("q")) == "<|im_start|>user\nq<|im_end|>\n<|im_start|>assistant\n"
+    assert render({"role": "system", "content": "s"}, u([img, {"type": "text", "text": "q"}]), a("x"), u("r")) == (
+        "<|im_start|>user\ns\n\n<|image|>q<|im_end|>\n<|im_start|>assistant\nx<|im_end|>\n<|im_start|>user\nr<|im_end|>\n"
+        "<|im_start|>assistant\n")
+    assert render(u("Here are some examples\n"), u("write a poem"), a("poem"), u("prepend x")) == (
+        "<|im_start|>user\nHere are some examples\n\n\nwrite a poem<|im_end|>\n<|im_start|>assistant\npoem<|im_end|>\n"
+        "<|im_start|>user\nprepend x<|im_end|>\n<|im_start|>assistant\n")
+    for bad in ([a("x")], [u("q"), {"role": "system", "content": "s"}]):
+        with pytest.raises(jinja2.TemplateError, match="must alternate"):
+            render(*bad)
