@@ -537,6 +537,78 @@ def test_served_overflow_refit():
              "prompt contains at least 264 input tokens, for a total of at least 16385 tokens.")
     assert _fit_max_tokens(least, 16121) == 16384 - 528 - 16
     assert _fit_max_tokens(least, 16121, estimate=1000) == 16384 - 1000 - 16
+    # both see the prompt text only (images are placeholders): text_estimate, when given, is their input
+    assert _fit_max_tokens(chars, 16384, estimate=4 * 4096 + 100, text_estimate=100) == 16384 - 100 - 16
+    assert _fit_max_tokens(least, 16121, estimate=4 * 4096, text_estimate=1000) == 16384 - 1000 - 16
+    # the other engines' errors keep the estimate with images (the numbers in the text win anyway)
+    assert _fit_max_tokens(sg, 32768, estimate=4 * 4096, text_estimate=10) == 32768 - 1000 - 16
+
+
+# vLLM 0.26 answers for allenai/Molmo3-8B (max_model_len 16384), MuirBench task 4 (4 images), 2026-12-14: the check of
+# the prompt text before tokenizing, then, after the multimodal processor, the whole input over the context
+VLLM_CHARS = (
+    "Error code: 400 - {'error': {'message': \"This model's maximum context length is 16384 tokens. However, you "
+    "requested 16384 output tokens and your prompt contains 435 characters (more than 0 characters, which is the upper "
+    "bound for 0 input tokens). Please reduce the length of the input prompt or the number of requested output tokens. "
+    "(parameter=input_text, value=435)\", 'type': 'BadRequestError', 'param': None, 'code': 400}}")
+VLLM_INPUT_OVER = (
+    "Error code: 400 - {'error': {'message': \"Input length (20410) exceeds model's maximum context length (16384).\", "
+    "'type': 'BadRequestError', 'param': None, 'code': 400}}")
+
+
+def test_vllm_text_check_refit(clean_env, endpoints, monkeypatch, png):
+    """vLLM's check of the prompt text (characters) refits max_tokens to the estimate of the text only, so a request
+    with many images is sent (vLLM then lowers max_tokens to the room the images leave); its token check ("at least")
+    refits again; an input over the context after the multimodal processor stays context_overflow."""
+    import httpx
+    import openai
+
+    from simple_evals_mm.samplers import openai_chat
+
+    clean_env.setenv("VLLM_BASE_URL", "http://h:1/v1")
+    monkeypatch.setattr(openai_chat.time, "sleep", lambda s: None)
+    endpoints["server"]["max_model_len"] = 16384
+    req = httpx.Request("POST", "http://h:1/v1/chat/completions")
+    for err in (VLLM_CHARS, VLLM_INPUT_OVER):
+        assert errors.classify_error(err) == errors.CONTEXT_OVERFLOW
+
+    def run(errs, msgs):
+        s = registry.make_sampler(registry.resolve("vllm/allenai/Molmo3-8B"))
+        calls, queue = [], list(errs)
+
+        def create(**kw):
+            calls.append(kw["extra_body"]["max_tokens"])
+            if queue:
+                raise openai.BadRequestError(queue.pop(0), response=httpx.Response(400, request=req), body=None)
+            return _chat_reply()
+
+        s._client = NS(chat=NS(completions=NS(create=create)))
+        return calls, (lambda: s(msgs))
+
+    four = [user(*[Image(path=png)] * 4, "x" * 300)]
+    text = (300 // 3 + 1) + 4 * 0 + 16  # the text estimate of `four`, images not counted
+    calls, go = run([VLLM_CHARS], four)
+    r = go()
+    assert calls == [16384, 16384 - text - 16] and r.extra["max_tokens_sent"] == calls[-1]
+
+    # the text alone was longer than its estimate: the token check's lower bound, doubled
+    least = VLLM_CHARS.replace("16384 output tokens and your prompt contains 435 characters",
+                               f"{16384 - text - 16} output tokens and your prompt contains at least 300 input tokens")
+    calls, go = run([VLLM_CHARS, least], four)
+    go()
+    assert calls == [16384, 16384 - text - 16, 16384 - 600 - 16]
+
+    # the whole input (images included) over the context: no further refit
+    calls, go = run([VLLM_CHARS, VLLM_INPUT_OVER], four)
+    with pytest.raises(errors.SamplerError) as ei:
+        go()
+    assert ei.value.cause == errors.CONTEXT_OVERFLOW and calls == [16384, 16384 - text - 16]
+
+    # a text estimate leaving no room: context_overflow, no request after the first
+    calls, go = run([VLLM_CHARS], [user("y" * 60000)])
+    with pytest.raises(errors.SamplerError) as ei:
+        go()
+    assert ei.value.cause == errors.CONTEXT_OVERFLOW and calls == [16384]
 
 
 # OpenRouter error texts for google/gemma-4-31b-it pinned to crusoe/bf16 (context 262144, max_completion_tokens 262141),
@@ -585,6 +657,7 @@ def test_openrouter_overflow_texts():
     msgs = [{"role": "user", "content": [{"type": "text", "text": "x" * 3000},
                                          {"type": "image_url", "image_url": {"url": "data:"}}]}]
     assert _estimate_input_tokens(msgs) == 1000 + 1 + 4096 + 16 + 0
+    assert _estimate_input_tokens(msgs, image_tokens=0) == 1000 + 1 + 16 + 0
 
 
 def test_openrouter_overflow_refit(clean_env, endpoints, monkeypatch):
