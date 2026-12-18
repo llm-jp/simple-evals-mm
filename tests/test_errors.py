@@ -24,6 +24,9 @@ from simple_evals_mm import errors
     ("No allowed providers are available for the selected model.", errors.ENDPOINT_UNAVAILABLE),
     ("upstream error: {'code': 'model_not_found', 'message': 'The model does not exist'}", errors.ENDPOINT_UNAVAILABLE),
     ("Error code: 404 - DeploymentNotFound", errors.ENDPOINT_UNAVAILABLE),
+    (("Error code: 400 - {'error': {'message': 'The decoder prompt (length 22541) is longer than the maximum model "
+      "length of 16384. Make sure that `max_model_len` is no smaller than the number of text tokens plus multimodal "
+      "tokens.', 'type': 'BadRequestError', 'param': None, 'code': 400}}"), errors.CONTEXT_OVERFLOW),
 ])
 def test_classify_error(msg, cause):
     assert errors.classify_error(msg) == cause

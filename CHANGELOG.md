@@ -7,6 +7,10 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- vLLM's "The decoder prompt (length N) is longer than the maximum model length of M" (its check after the images
+  are processed) is `context_overflow` (counted 0), not `provider_failed` (excluded). It hit Molmo3-8B's multi-image
+  MuirBench and GDP.pdf prompts over its 16,384-token context. errors.py is generation-side: a cause is written when
+  the trial runs, so earlier trials keep theirs until rerun.
 - Served vLLM: the context-overflow refit no longer gives up on prompts with several images. vLLM 0.26 checks the
   prompt text before tokenizing it (and before its multimodal processor) and names its length in characters; the
   refit counted 4096 tokens per image against that check, so with 4 or more images of a 16k context it found no room
