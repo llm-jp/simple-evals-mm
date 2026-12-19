@@ -7,6 +7,11 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Preset for `meta-models/Muse-Glimmer-1.5-30B` (served: sglang / vllm / hf), family `muse-glimmer-1.5`: effort as
+  the chat template's `reasoning_effort` (low / medium / high / xhigh, default xhigh), the card's temperature 1.0 /
+  top_p 0.95 / top_k 64, a fixed `current_date` (the template's default is today); serving notes (vLLM draft PR
+  #75696 for the 1.5 vision encoder) in [Local models](docs/models/local-models.md); card scores in
+  `references/model_cards.yaml`.
 - vLLM's "The decoder prompt (length N) is longer than the maximum model length of M" (its check after the images
   are processed) is `context_overflow` (counted 0), not `provider_failed` (excluded). It hit Molmo3-8B's multi-image
   MuirBench and GDP.pdf prompts over its 16,384-token context. errors.py is generation-side: a cause is written when
