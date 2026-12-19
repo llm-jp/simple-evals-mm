@@ -196,6 +196,45 @@ A request that leaves no room for the output is re-sent with the room left (vLLM
 lowers max_tokens to the room the images leave; [Inference settings](../reference/inference-settings.md)), so
 prompts with many images (MuirBench, GDP.pdf) are answered unless the whole input is over 16,384 tokens.
 
+### Muse Glimmer 1.5 30B
+
+Meta's Muse Glimmer 1.5 (29.6B dense, a perception encoder for images and video, 1,048,576-token context) changes
+the vision encoder's 2D position encoding (`use_ij_pos_encoding`), which no vLLM release supports yet: the
+`muse_glimmer` model of vLLM 0.32 has no such option (1.0's encoding). The model's Getting Started guide points to the
+draft vLLM PR #75696 (one file, `vllm/model_executor/models/muse_glimmer.py`). Install vLLM from its head, pinned by
+commit, on the precompiled wheel of its merge base with main (0baddc7, CUDA 13.2), in its own venv:
+
+```bash
+V=/path/to/vllm-museg15-venv
+SRC=/path/to/vllm  # git clone https://github.com/vllm-project/vllm.git
+git -C $SRC fetch origin pull/75696/head
+git -C $SRC checkout 9a768a06047ee64ea7c9b8598d4f3c67e3174162
+uv venv $V --python 3.12 && uv pip install --python $V/bin/python \
+    --extra-index-url https://download.pytorch.org/whl/cu132 \
+    torch==2.14.0 torchvision==0.29.2 torchaudio==2.11.1 setuptools-scm
+BASE=0baddc70506291acb8871dd02b444fe83e13fa4f
+WHL=vllm-0.36.0rc1.dev259%2Bg0baddc705-cp311-abi3-manylinux_2_28_x86_64.whl
+export VLLM_USE_PRECOMPILED=1
+export VLLM_PRECOMPILED_WHEEL_LOCATION=https://wheels.vllm.ai/$BASE/$WHL
+uv pip install --python $V/bin/python --no-build-isolation $SRC \
+    --extra-index-url https://download.pytorch.org/whl/cu132 --torch-backend=cu132
+```
+
+The BF16 checkpoint fits one GPU, so one replica per GPU of an 8-GPU node. The reasoning (the template's `to=self`
+channel) is split by vLLM's `muse_glimmer` parser:
+
+```bash
+sem serve vllm meta-models/Muse-Glimmer-1.5-30B \
+    --engine-venv /path/to/vllm-museg15-venv --dp 8 \
+    --manifest jobs/_servers/museg15.json -- --reasoning-parser muse_glimmer
+```
+
+The efforts are the chat template's `reasoning_effort`: `low`, `medium`, `high` and `xhigh` (reasoning strength 8,
+32, 256 and 512; the card's and the template's default is `xhigh`, as is the preset's). The card recommends
+temperature 1.0, top_p 0.95 and top_k 64. The template writes `Current date: <today>` into the system message unless
+`current_date` is given; the preset sends the fixed date of the LLM-jp-4.1 models (`2026-10-01`), so a job resumed on
+another day sends the same prompt.
+
 ## On a cluster
 
 Serve and run in the same batch job, so the server stops with it. `pbs/run_eval.sh` is a PBS example: it starts
