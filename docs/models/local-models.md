@@ -211,13 +211,14 @@ git -C $SRC fetch origin pull/75696/head
 git -C $SRC checkout 9a768a06047ee64ea7c9b8598d4f3c67e3174162
 uv venv $V --python 3.12 && uv pip install --python $V/bin/python \
     --extra-index-url https://download.pytorch.org/whl/cu132 \
-    torch==2.14.0 torchvision==0.29.2 torchaudio==2.11.1 setuptools-scm
+    torch==2.14.0 torchvision==0.29.2 torchaudio==2.11.1 \
+    -r $SRC/requirements/build/cuda.txt
 BASE=0baddc70506291acb8871dd02b444fe83e13fa4f
 WHL=vllm-0.36.0rc1.dev259%2Bg0baddc705-cp311-abi3-manylinux_2_28_x86_64.whl
 export VLLM_USE_PRECOMPILED=1
 export VLLM_PRECOMPILED_WHEEL_LOCATION=https://wheels.vllm.ai/$BASE/$WHL
 uv pip install --python $V/bin/python --no-build-isolation $SRC \
-    --extra-index-url https://download.pytorch.org/whl/cu132 --torch-backend=cu132
+    --extra-index-url https://download.pytorch.org/whl/cu132
 ```
 
 The BF16 checkpoint fits one GPU, so one replica per GPU of an 8-GPU node. The reasoning (the template's `to=self`
