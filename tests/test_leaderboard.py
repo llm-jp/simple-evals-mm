@@ -313,6 +313,21 @@ def test_allow_excluded_shows_a_cell_with_excluded_trials_and_the_reason(lb, mon
         leaderboard.load_spec(lb["spec"]([{"label": "a", "job": "j", "allow_excluded": {"other": "x"}}]))
 
 
+def test_notes_put_a_note_on_a_shown_cell(lb):
+    """A setting's `notes` puts the text on the shown cell (the page marks it with §); the score is unchanged."""
+    _clean(lb, name="ok")
+    data, report = lb["build"](lb["spec"]([{"label": "a", "job": "ok"}]))
+    plain = data["models"][0]["max"]["tasks"]["arith"]
+    assert "note" not in plain
+    data, report = lb["build"](lb["spec"]([{"label": "a", "job": "ok", "notes": {"arith": "public problems"}}]))
+    cell = data["models"][0]["max"]["tasks"]["arith"]
+    assert cell["note"] == "public problems" and cell["score"] == plain["score"] and _refused(report) == []
+    with pytest.raises(leaderboard.SpecError, match="notes datasets not in `tasks`"):
+        leaderboard.load_spec(lb["spec"]([{"label": "a", "job": "ok", "notes": {"other": "x"}}]))
+    with pytest.raises(leaderboard.SpecError, match="`notes` maps datasets to the note"):
+        leaderboard.load_spec(lb["spec"]([{"label": "a", "job": "ok", "notes": {"arith": ""}}]))
+
+
 def test_results_leave_out_a_spec_excluded_dataset(lb, tmp_path):
     """`sem site results` (Explore, SEM-ECI's matrices) leaves out what the spec's `exclude` keeps off the page."""
     from simple_evals_mm import results
