@@ -789,6 +789,42 @@ def test_molmo3_vllm_patch_entry_points(tmp_path, engine_venv):
                                   "'vllm_omni.general_plugins=molmo3_vllm.plugin:register']")
 
 
+def test_molmo2_template_folds_system_and_merges_same_role():
+    """serving/templates/molmo2_system_in_user.jinja: Ai2's Molmo2 template (images before the first turn, a space
+    before an assistant turn of the history), plus a leading system message prepended to the first user message and
+    consecutive messages of one role joined by a blank line; any other order is still refused."""
+    jinja2 = pytest.importorskip("jinja2", reason="the hf-server extra is not installed (uv sync --extra hf-server)")
+    from jinja2.sandbox import ImmutableSandboxedEnvironment
+
+    def raise_exception(msg):
+        raise jinja2.TemplateError(msg)
+
+    path = os.path.join(os.path.dirname(serve.__file__), "templates", "molmo2_system_in_user.jinja")
+    env = ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True, extensions=["jinja2.ext.loopcontrols"])
+    env.globals["raise_exception"] = raise_exception
+    with open(path) as f:
+        tpl = env.from_string(f.read())
+
+    def render(*msgs):
+        return tpl.render(messages=list(msgs), add_generation_prompt=True)
+
+    img = {"type": "image_url", "image_url": {"url": "x"}}
+    u, a = (lambda c: {"role": "user", "content": c}), (lambda c: {"role": "assistant", "content": c})
+    txt = (lambda t: {"type": "text", "text": t})
+    assert render(u("q")) == "<|im_start|>user\nq<|im_end|>\n<|im_start|>assistant\n"
+    assert render(u([txt("a"), img, txt("b"), img])) == (
+        "Image 1<|image|>Image 2<|image|><|im_start|>user\na b<|im_end|>\n<|im_start|>assistant\n")
+    assert render({"role": "system", "content": "s"}, u([img, txt("q")]), a("x"), u("r")) == (
+        "<|image|><|im_start|>user\ns\n\nq<|im_end|>\n <|im_start|>assistant\nx<|im_end|>\n<|im_start|>user\nr<|im_end|>\n"
+        "<|im_start|>assistant\n")
+    assert render(u("Here are some examples\n"), u("write a poem"), a("poem"), u("prepend x")) == (
+        "<|im_start|>user\nHere are some examples\n\n\nwrite a poem<|im_end|>\n <|im_start|>assistant\npoem<|im_end|>\n"
+        "<|im_start|>user\nprepend x<|im_end|>\n<|im_start|>assistant\n")
+    for bad in ([a("x")], [u("q"), {"role": "system", "content": "s"}]):
+        with pytest.raises(jinja2.TemplateError, match="must alternate"):
+            render(*bad)
+
+
 def test_molmo3_template_folds_system_and_merges_same_role():
     """serving/templates/molmo3_system_in_user.jinja: alternating conversations render as with Ai2's template (a
     leading system message prepended to the first user message); consecutive messages of one role are one turn, joined

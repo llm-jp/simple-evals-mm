@@ -196,6 +196,41 @@ A request that leaves no room for the output is re-sent with the room left (vLLM
 lowers max_tokens to the room the images leave; [Inference settings](../reference/inference-settings.md)), so
 prompts with many images (MuirBench, GDP.pdf) are answered unless the whole input is over 16,384 tokens.
 
+### Molmo2-8B
+
+Ai2's Molmo2-8B, Molmo3's predecessor: the same recipe over Qwen3-8B and SigLIP 2, for images, multi-image and
+video. Unlike Molmo3, it is in vLLM's own model registry (`Molmo2ForConditionalGeneration`), so it runs on plain
+`vllm serve` with no patch and no vllm-omni; the image processor is the checkpoint's remote code
+(`--trust-remote-code`). The Molmo3 venv above (vLLM 0.26.0, transformers 5.26) serves it as is, so both models run
+on one engine build.
+
+The snapshot's chat template refuses a system message and two consecutive messages of one role, as Molmo3's does,
+so the server is given `serving/templates/molmo2_system_in_user.jinja`: Molmo2's template with the same two changes
+(a leading system message prepended to the first user message, consecutive messages of one role joined by a blank
+line). Everything else is the original's: the images of the whole conversation come before the first turn ("Image
+1", "Image 2", ... before each when there are several), and an assistant turn of the history is preceded by a space.
+The report evaluates images with up to 24 crops (the checkpoint's default is 8), so the server gets
+`--model-arg max_crops=24`; an image then takes up to about 2,800 tokens, as with Molmo3. vLLM's data parallelism
+works here (`--dp 8`); with GPU UUIDs in `CUDA_VISIBLE_DEVICES`, set integer indices first, as above:
+
+```bash
+sem serve vllm allenai/Molmo2-8B --engine-venv /path/to/vllm-molmo3-venv --dp 8 \
+    --chat-template src/simple_evals_mm/serving/templates/molmo2_system_in_user.jinja \
+    --model-arg max_crops=24 \
+    --manifest jobs/_servers/molmo2.json -- --trust-remote-code
+```
+
+A job passes the same `--model-arg` value (checked against the manifest):
+
+```bash
+sem run -m vllm/allenai/Molmo2-8B -d countbenchqa,muirbench \
+    --server jobs/_servers/molmo2.json --model-arg max_crops=24 -n 128
+```
+
+The preset is greedy (the report's inference setting) with no effort control. The context is 36,864 tokens
+(`max_position_embeddings`, the report's long-context training length), so the default output limit is 36,864
+tokens and each request is refitted to the room its input leaves; long-context tasks over it score 0 as usual.
+
 ### Muse Glimmer 1.5 30B
 
 Meta's Muse Glimmer 1.5 (29.6B dense, a perception encoder for images and video, 1,048,576-token context) changes
