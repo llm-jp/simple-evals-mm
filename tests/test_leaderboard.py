@@ -394,8 +394,9 @@ def test_data_js_has_the_keys_the_page_reads(lb):
     check("m", row, extra={"note", "mid"})  # optional: a spec field (a line in the details); the levels between (3+)
     check("lvl", lvl)
     # a text-only subset cell only (test_subset_column_is_marked_and_left_out_of_aggregates); a cell shown with excluded
-    # trials (test_allow_excluded_shows_a_cell_with_excluded_trials_and_the_reason)
-    cell_optional = {"subset", "excluded_note"}
+    # trials (test_allow_excluded_shows_a_cell_with_excluded_trials_and_the_reason); a cell note
+    # (test_notes_put_a_note_on_a_shown_cell)
+    cell_optional = {"subset", "excluded_note", "note"}
     check("t", set(data["tasks"][0]) | set(cell) | cell_optional | {"jammeval", "paper", "dataset", "description"})
     check("d", set(cell) | cell_optional)
     check("j", job, text=panel)
