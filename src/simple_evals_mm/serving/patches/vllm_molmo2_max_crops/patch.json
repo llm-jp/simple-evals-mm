@@ -1,0 +1,8 @@
+{
+  "name": "vllm_molmo2_max_crops",
+  "upstream_ref": "https://github.com/vllm-project/vllm/blob/v0.26.0/vllm/model_executor/models/molmo2.py",
+  "description": "Molmo2 (allenai/Molmo2-8B) on vLLM 0.26.0 with --mm-processor-kwargs '{\"max_crops\": N}': vLLM's molmo2.py with one method added, Molmo2ProcessingInfo.get_hf_processor, which gives the image processor the requested max_crops. max_crops is a call-time key of the checkpoint's Molmo2Processor (images_kwargs), so vLLM builds the processor without it (cached_get_processor_without_dynamic_kwargs) and passes it to the processor call only; the crop counts molmo2.py computes from image_processor.max_crops (select_tiling, get_num_image_tokens, the profiling's largest image) stay at the checkpoint's 8 while the processor crops with N, and every image request fails with HTTP 500 (`assert sum(num_crops) == len(processed_outputs[\"pixel_values\"])` in _call_hf_processor). Without max_crops nothing changes. vLLM 0.35's molmo2.py still reads image_processor.max_crops.",
+  "engine": "vllm",
+  "engine_versions": ["0.26.0"],
+  "files": ["vllm/model_executor/models/molmo2.py"]
+}

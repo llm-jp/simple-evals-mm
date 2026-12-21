@@ -200,9 +200,8 @@ prompts with many images (MuirBench, GDP.pdf) are answered unless the whole inpu
 
 Ai2's Molmo2-8B, Molmo3's predecessor: the same recipe over Qwen3-8B and SigLIP 2, for images, multi-image and
 video. Unlike Molmo3, it is in vLLM's own model registry (`Molmo2ForConditionalGeneration`), so it runs on plain
-`vllm serve` with no patch and no vllm-omni; the image processor is the checkpoint's remote code
-(`--trust-remote-code`). The Molmo3 venv above (vLLM 0.26.0, transformers 5.26) serves it as is, so both models run
-on one engine build.
+`vllm serve` with no vllm-omni; the image processor is the checkpoint's remote code (`--trust-remote-code`). The
+Molmo3 venv above (vLLM 0.26.0, transformers 5.26) serves it, so both models run on one engine build.
 
 The snapshot's chat template refuses a system message and two consecutive messages of one role, as Molmo3's does,
 so the server is given `serving/templates/molmo2_system_in_user.jinja`: Molmo2's template with the same two changes
@@ -210,14 +209,23 @@ so the server is given `serving/templates/molmo2_system_in_user.jinja`: Molmo2's
 line). Everything else is the original's: the images of the whole conversation come before the first turn ("Image
 1", "Image 2", ... before each when there are several), and an assistant turn of the history is preceded by a space.
 The report evaluates images with up to 24 crops (the checkpoint's default is 8), so the server gets
-`--model-arg max_crops=24`; an image then takes up to about 2,800 tokens, as with Molmo3. vLLM's data parallelism
-works here (`--dp 8`); with GPU UUIDs in `CUDA_VISIBLE_DEVICES`, set integer indices first, as above:
+`--model-arg max_crops=24`; an image then takes up to about 2,800 tokens, as with Molmo3. vLLM 0.26 needs the
+`vllm_molmo2_max_crops` patch for it: `max_crops` is a call-time option of the checkpoint's processor, so vLLM builds
+the processor without it and passes it to the processor call only, while vLLM's Molmo2 code counts the crops from the
+processor's own `max_crops` (still 8). Every image larger than 8 crops then fails with HTTP 500 (`assert
+sum(num_crops) == len(processed_outputs["pixel_values"])`). The patch (vLLM's `molmo2.py` with one method added)
+gives the image processor the requested value; without `max_crops` it changes nothing. vLLM 0.35 has the same code.
+
+vLLM's data parallelism works here (`--dp 8`); with GPU UUIDs in `CUDA_VISIBLE_DEVICES`, set integer indices first,
+as above. vLLM refuses to start with its default `--max-num-batched-tokens` (8,192), below the largest multimodal
+item it profiles (a video, 31,872 tokens), so it is raised to 32,768:
 
 ```bash
 sem serve vllm allenai/Molmo2-8B --engine-venv /path/to/vllm-molmo3-venv --dp 8 \
+    --patch vllm_molmo2_max_crops \
     --chat-template src/simple_evals_mm/serving/templates/molmo2_system_in_user.jinja \
-    --model-arg max_crops=24 \
-    --manifest jobs/_servers/molmo2.json -- --trust-remote-code
+    --model-arg max_crops=24 --manifest jobs/_servers/molmo2.json \
+    -- --trust-remote-code --max-num-batched-tokens 32768
 ```
 
 A job passes the same `--model-arg` value (checked against the manifest):

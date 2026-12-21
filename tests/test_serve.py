@@ -228,8 +228,24 @@ def test_registered_patches_load():
         if p.get("plugin"):  # a plugin (code sglang does not have): its upstream is the plugin's source
             assert p["upstream_ref"].startswith("https://github.com/") and p["plugin"]["files"]
             continue
+        if p["engine"] == "vllm":  # a fix of a vLLM release file: its upstream is that file at the release tag
+            assert p["upstream_ref"].startswith("https://github.com/vllm-project/vllm/blob/v") and p["files"]
+            continue
         pr = n.removeprefix("sglang_pr").removesuffix("_full")
         assert p["upstream_ref"] == f"https://github.com/sgl-project/sglang/pull/{pr}" and p["files"]
+
+
+def test_vllm_molmo2_max_crops_patch():
+    """vllm_molmo2_max_crops: vLLM 0.26.0's molmo2.py with Molmo2ProcessingInfo.get_hf_processor added (the image
+    processor gets the --mm-processor-kwargs max_crops that vLLM passes to the processor call only)."""
+    p = stack.load_patch("vllm_molmo2_max_crops")
+    assert p["engine"] == "vllm" and p["engine_versions"] == ["0.26.0"]
+    assert list(p["files"]) == ["vllm/model_executor/models/molmo2.py"]
+    with open(p["files"]["vllm/model_executor/models/molmo2.py"]["path"]) as f:
+        src = f.read()
+    info = src[src.index("class Molmo2ProcessingInfo(BaseProcessingInfo):"):]
+    assert info.index("def get_hf_processor(") < info.index("def get_data_parser(")
+    assert "processor.image_processor.max_crops = int(max_crops)" in info
 
 
 # ---------------------------------------------------------------- chat template / manifest
