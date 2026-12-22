@@ -21,6 +21,8 @@ import json
 import os
 import threading
 
+from simple_evals_mm.errors import SetupError
+
 # ---------------------------------------------------------------- data root
 # The directory every relative data path is relative to: the checkout holding `data/` (a directory or a symlink), the
 # same place tasks/humaneval.py etc. use (REPO). Relative paths in task.data (data/images/..., tasks/vqa_data.py's
@@ -74,15 +76,122 @@ def undecoded(ds):
     return ds
 
 
+# A pinned Hugging Face revision is a full commit id. Offline (HF_HUB_OFFLINE=1, or a Hub that does not answer), the
+# datasets library cannot resolve a revision and loads "the latest cached version" of the repo instead: the cache
+# directory written last, whatever its commit (seen 2026-12-22: MathArena/apex_2025, two commits cached, 9 tasks
+# loaded instead of the pinned 12). Its cache directories are named by commit (<HF_DATASETS_CACHE>/<namespace>___<name>
+# /<config>/<version>/<commit>), so load_hf reads the pinned commit's directory itself when offline, and checks the
+# commit of what load_dataset returned otherwise.
+_COMMIT_LEN = 40
+
+
+def _is_commit(revision: str | None) -> bool:
+    return bool(revision) and len(revision) == _COMMIT_LEN and all(c in "0123456789abcdef" for c in revision)
+
+
+def _hf_offline() -> bool:
+    from datasets import config
+
+    return bool(config.HF_HUB_OFFLINE)
+
+
+def hf_cache_dir(repo: str) -> str:
+    """The datasets library's cache directory of a Hub repo (its configs below it)."""
+    from datasets import config
+    from datasets.naming import camelcase_to_snakecase
+
+    parts = repo.split("/")
+    parts[-1] = camelcase_to_snakecase(parts[-1])
+    return os.path.join(os.path.expanduser(str(config.HF_DATASETS_CACHE)), "___".join(parts))
+
+
+def _not_cached(repo: str, revision: str, what: str) -> SetupError:
+    return SetupError(
+        f"{repo}@{revision}: {what} is not in the Hugging Face cache ({hf_cache_dir(repo)}), and offline "
+        "(HF_HUB_OFFLINE=1) the datasets library would load another cached revision instead: load the dataset once "
+        "online (`sem datasets download -d <dataset>`, same HF_HOME), or run without HF_HUB_OFFLINE")
+
+
+def _load_cached_commit(repo: str, config: str | None, split: str, revision: str):
+    """The split as the datasets library cached it for `revision` (its Cache builder, as its own offline fallback, but
+    at that commit instead of the latest cache)."""
+    import glob
+
+    from datasets.packaged_modules.cache.cache import Cache
+
+    root = hf_cache_dir(repo)
+    found = [p for p in sorted(glob.glob(os.path.join(glob.escape(root), glob.escape(config) if config else "*", "*",
+                                                      revision))) if os.path.isdir(p)]
+    configs = sorted({os.path.basename(os.path.dirname(os.path.dirname(p))) for p in found})
+    if config is None and len(configs) > 1:
+        if "default" not in configs:
+            raise SetupError(f"{repo}@{revision}: several configs cached ({', '.join(configs)}) and none named; "
+                             "give the config")
+        found = [p for p in found if os.path.basename(os.path.dirname(os.path.dirname(p))) == "default"]
+    if not found:
+        raise _not_cached(repo, revision, f"config {config!r}" if config else "the dataset")
+    version_dir = os.path.dirname(found[-1])
+    builder = Cache(dataset_name=repo.split("/")[-1], repo_id=repo,
+                    config_name=os.path.basename(os.path.dirname(version_dir)),
+                    version=os.path.basename(version_dir), hash=revision)
+    return builder.as_dataset(split=split)
+
+
+def _check_loaded_commit(ds, repo: str, revision: str) -> None:
+    """Online, load_dataset falls back to the latest cache when the Hub does not answer: refuse a split read from the
+    cache of another commit."""
+    for f in getattr(ds, "cache_files", None) or []:
+        got = os.path.basename(os.path.dirname(f.get("filename", "")))
+        if _is_commit(got) and got != revision:
+            raise SetupError(f"{repo}: the datasets library loaded the cache of commit {got}, not the pinned "
+                             f"{revision} (the Hub did not answer?): load it again online")
+
+
+def load_hf(repo: str, config: str | None = None, *, split: str, revision: str | None = None):
+    """`load_dataset(repo, config, split=split, revision=revision)` that keeps to a pinned commit: offline it reads the
+    commit's cache (or raises SetupError naming the fix), online it refuses a fallback to another commit's cache.
+    A revision that is not a full commit id (None, a branch or a tag) loads as load_dataset does."""
+    from datasets import load_dataset
+
+    if _is_commit(revision) and _hf_offline():
+        return _load_cached_commit(repo, config, split, revision)
+    ds = load_dataset(repo, config, split=split, **({"revision": revision} if revision else {}))
+    if _is_commit(revision):
+        _check_loaded_commit(ds, repo, revision)
+    return ds
+
+
+def hf_config_names(repo: str, revision: str) -> list[str]:
+    """get_dataset_config_names at `revision`. Offline the datasets library lists the configs of the latest cache (a
+    repo of many configs comes back as ['default']): there, the configs are read from the dataset card of that commit
+    in the Hub cache (the same YAML `configs` list, in its order), or SetupError."""
+    from datasets import get_dataset_config_names
+
+    if not (_is_commit(revision) and _hf_offline()):
+        return get_dataset_config_names(repo, revision=revision)
+    from datasets.utils.metadata import MetadataConfigs
+    from huggingface_hub import DatasetCard, hf_hub_download
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    try:
+        card = hf_hub_download(repo, "README.md", repo_type="dataset", revision=revision)
+    except LocalEntryNotFoundError as e:
+        raise _not_cached(repo, revision, "the dataset card (README.md)") from e
+    names = list(MetadataConfigs.from_dataset_card_data(DatasetCard.load(card).data))
+    if not names:
+        raise _not_cached(repo, revision, "a dataset card listing the configs")
+    return names
+
+
 def hf_dataset(repo: str, revision: str, split: str, config: str | None = None, all_configs: bool = False):
-    """`load_dataset(repo, config, split=split, revision=revision)` with image columns undecoded; all_configs=True
-    concatenates every config in the order get_dataset_config_names lists them at that revision."""
-    from datasets import concatenate_datasets, get_dataset_config_names, load_dataset
+    """`load_dataset(repo, config, split=split, revision=revision)` (through load_hf) with image columns undecoded;
+    all_configs=True concatenates every config in the order get_dataset_config_names lists them at that revision."""
+    from datasets import concatenate_datasets
 
     if all_configs:
-        names = get_dataset_config_names(repo, revision=revision)
-        return concatenate_datasets([undecoded(load_dataset(repo, c, split=split, revision=revision)) for c in names])
-    return undecoded(load_dataset(repo, config, split=split, revision=revision))
+        names = hf_config_names(repo, revision)
+        return concatenate_datasets([undecoded(load_hf(repo, c, split=split, revision=revision)) for c in names])
+    return undecoded(load_hf(repo, config, split=split, revision=revision))
 
 
 TASK_SETUP_DOC = "https://github.com/llm-jp/simple-evals-mm/blob/main/docs/task_setup.md"
@@ -91,15 +200,11 @@ TASK_SETUP_DOC = "https://github.com/llm-jp/simple-evals-mm/blob/main/docs/task_
 def load_gated_dataset(dataset_id: str, split: str, revision: str | None = None):
     """load_dataset for a gated Hugging Face dataset (HLE, ZeroBench): a missing access grant or login fails with the
     fix instead of the Hub's error. `revision`: the dataset commit (None = main)."""
-    from datasets import load_dataset
-
     try:
-        return load_dataset(dataset_id, split=split, **({"revision": revision} if revision else {}))
+        return load_hf(dataset_id, split=split, revision=revision)
     except Exception as e:  # GatedRepoError / DatasetNotFoundError (the datasets library wraps the Hub's 401/403)
         if "gated" not in str(e).lower() and type(e).__name__ not in ("GatedRepoError", "DatasetNotFoundError"):
             raise
-        from simple_evals_mm.errors import SetupError
-
         raise SetupError(
             f"{dataset_id} is a gated dataset: accept its terms at https://huggingface.co/datasets/{dataset_id} and log "
             f"in with `huggingface-cli login` (or set HF_TOKEN). See {TASK_SETUP_DOC}"

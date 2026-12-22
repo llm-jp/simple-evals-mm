@@ -7,6 +7,12 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Hugging Face datasets keep to their pinned commit offline. With `HF_HUB_OFFLINE=1` the `datasets` library cannot
+  resolve a revision and loads the repo's most recently written cache, whatever its commit. With two commits of
+  MathArena/apex_2025 cached, it loaded 9 tasks instead of the pinned 12, and the job stopped on the
+  `datasets.lock` check. `sources.hf_dataset` (and the gated loader) now read the pinned commit's cache, or stop
+  with the fix when it is not cached. The configs of an all-configs dataset come from that commit's dataset card,
+  and online, a fallback to another commit's cache (the Hub not answering) is refused. Data and tasks are unchanged.
 - Site: new rows Muse Glimmer 1.5 30B (xhigh), DeepSeek-V4.1-Flash-1214 (max, self-served), Inkling 2 Small (max)
   and Molmo3-8B (the shared protocol; no effort control); Gemma 4 12B gains GDP.pdf (`gemma4-12b__high__gdp3`, all 500 trials answered).
 - Leaderboard spec: a setting's `notes: {dataset: note}` puts a note on a shown cell; the page marks it with § and

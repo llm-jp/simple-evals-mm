@@ -271,6 +271,86 @@ def test_gated_dataset_errors_explain_the_fix(monkeypatch):
         sources.load_gated_dataset("cais/hle", split="test")
 
 
+def _cache_commit(repo, config, commit, rows, mtime):
+    """A split as the datasets library caches a Hub dataset: <cache>/<namespace>___<name>/<config>/0.0.0/<commit>."""
+    import pyarrow as pa
+    from datasets.arrow_writer import ArrowWriter
+    from datasets.naming import camelcase_to_snakecase
+
+    d = Path(sources.hf_cache_dir(repo)) / config / "0.0.0" / commit
+    d.mkdir(parents=True)
+    features = datasets.Features({"q": datasets.Value("string")})
+    with ArrowWriter(features=features, path=str(d / f"{camelcase_to_snakecase(repo.split('/')[-1])}-train.arrow")) as w:
+        w.write_table(pa.table({"q": rows}))
+        w.finalize()
+    splits = datasets.SplitDict({"train": datasets.SplitInfo("train", num_examples=len(rows))})
+    datasets.DatasetInfo(features=features, splits=splits, config_name=config).write_to_directory(str(d))
+    os.utime(d, (mtime, mtime))
+
+
+def test_hf_offline_loads_the_pinned_commit_not_the_latest_cache(tmp_path, monkeypatch):
+    """Offline, the datasets library loads the cache written last whatever its commit (2026-12-22: apex_2025 loaded
+    9 tasks of another commit instead of the pinned 12); load_hf reads the pinned commit's cache, or names the fix."""
+    from datasets import config
+
+    pinned, other = "a" * 40, "b" * 40
+    monkeypatch.setattr(config, "HF_DATASETS_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setattr(config, "HF_HUB_OFFLINE", True)
+    _cache_commit("Org/Some_Data", "default", pinned, ["1", "2", "3"], mtime=1_000_000)
+    _cache_commit("Org/Some_Data", "default", other, ["x", "y"], mtime=2_000_000)  # newer
+    monkeypatch.setattr(datasets, "load_dataset", lambda *a, **k: pytest.fail("offline load_dataset ignores the revision"))
+    assert sources.hf_dataset("Org/Some_Data", pinned, split="train")["q"] == ["1", "2", "3"]
+    assert sources.load_hf("Org/Some_Data", "default", split="train", revision=other)["q"] == ["x", "y"]
+    with pytest.raises(errors.SetupError, match=r"Org/Some_Data@c{40}: the dataset is not in the Hugging Face cache.*HF_HUB_OFFLINE"):
+        sources.load_hf("Org/Some_Data", split="train", revision="c" * 40)
+    with pytest.raises(errors.SetupError, match="config 'other' is not in the Hugging Face cache"):
+        sources.load_hf("Org/Some_Data", "other", split="train", revision=pinned)
+    monkeypatch.setattr(datasets, "load_dataset", lambda *a, **k: ("loaded", a, k))  # no commit pinned: as before
+    assert sources.load_hf("Org/Some_Data", split="train") == ("loaded", ("Org/Some_Data", None), {"split": "train"})
+    assert sources.load_hf("Org/Some_Data", split="train", revision="main")[2]["revision"] == "main"
+
+
+def test_hf_online_refuses_a_fallback_to_another_commits_cache(monkeypatch):
+    from datasets import config
+
+    class Loaded:
+        def __init__(self, commit):
+            self.cache_files = [{"filename": f"/c/org___data/default/0.0.0/{commit}/data-train.arrow"}]
+
+    pinned = "a" * 40
+    monkeypatch.setattr(config, "HF_HUB_OFFLINE", False)
+    for commit in (pinned, "0123abcd0123abcd"):  # the pinned commit; a local builder's hash (not a commit)
+        monkeypatch.setattr(datasets, "load_dataset", lambda *a, c=commit, **k: Loaded(c))
+        assert sources.load_hf("org/data", split="train", revision=pinned).cache_files
+    monkeypatch.setattr(datasets, "load_dataset", lambda *a, **k: Loaded("b" * 40))  # the Hub did not answer
+    with pytest.raises(errors.SetupError, match=f"loaded the cache of commit {'b' * 40}, not the pinned {pinned}"):
+        sources.load_hf("org/data", split="train", revision=pinned)
+
+
+def test_hf_offline_config_names_come_from_the_pinned_dataset_card(tmp_path, monkeypatch):
+    """Offline, get_dataset_config_names lists the latest cache's configs (['default'] for a many-config repo):
+    hf_config_names reads the configs of the pinned commit's dataset card, in its order."""
+    import huggingface_hub
+    from datasets import config
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    card = tmp_path / "README.md"
+    card.write_text("---\nconfigs:\n- config_name: Zeta\n  data_files: z/*.parquet\n"
+                    "- config_name: Alpha\n  data_files: a/*.parquet\n---\n# card\n")
+    calls = []
+    monkeypatch.setattr(config, "HF_HUB_OFFLINE", True)
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", lambda *a, **k: calls.append((a, k)) or str(card))
+    assert sources.hf_config_names("org/data", "a" * 40) == ["Zeta", "Alpha"]
+    assert calls[0][1]["revision"] == "a" * 40 and calls[0][1]["repo_type"] == "dataset"
+
+    def missing(*a, **k):
+        raise LocalEntryNotFoundError("not cached")
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", missing)
+    with pytest.raises(errors.SetupError, match="the dataset card"):
+        sources.hf_config_names("org/data", "a" * 40)
+
+
 def test_every_internvl_layout_dataset_has_a_builder():
     from simple_evals_mm.tasks import vqa_data
 
