@@ -20,6 +20,16 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   now show the right one. The data now goes into `data/mdpbench@<revision>`. `data/mdpbench` (252df13) is left as it
   is for older checkouts. Jobs made before have those 9 pages generated from the wrong photographs: rerun them
   (`sem run --from`).
+- `sem run --from JOB --reuse-unchanged`: after a dataset change, generate only the tasks whose request changed. A
+  trial generated before the change is copied when the request the new code renders for it (texts, images by content
+  hash, the earlier answers replayed) is identical to the one it sent, the setting is the same (model, resolved
+  settings and request body, endpoint or server, agent; otherwise the run is refused) and every changed framework
+  file is covered (the message side by the rendered request, the sampler code by equal golden request bodies, the
+  error policy for trials that did not fail). Every trial of the dataset is graded again with the new verifier.
+  Copies record `reused_from` with the commit that generated them; `--dry-run` lists the tasks to generate. Default
+  behaviour unchanged. `sem job show` and `runner.summarize_dataset` now report trials copied by `--from` apart
+  (`reused_trials`, `reused_cost_usd`): their cost was spent by the source job and is no longer in the derived job's
+  model cost.
 - Hugging Face datasets keep to their pinned commit offline. With `HF_HUB_OFFLINE=1` the `datasets` library cannot
   resolve a revision and loads the repo's most recently written cache, whatever its commit. With two commits of
   MathArena/apex_2025 cached, it loaded 9 tasks instead of the pinned 12, and the job stopped on the
