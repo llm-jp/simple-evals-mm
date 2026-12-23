@@ -256,6 +256,40 @@ def changed_datasets(commit_a: str, commit_b: str, datasets: list[str], repo: st
     return out
 
 
+# Dataset class attributes that shape a request without being recorded in the trajectory (`sem run --from
+# --reuse-unchanged` compares their assignments in every changed module; the messages are compared as rendered)
+REQUEST_ATTRS = ("send_history",)
+
+
+def show_file(commit: str | None, path: str, repo: str | None = None) -> str | None:
+    """A repo-relative file at a commit (None: no such commit or file)."""
+    if not commit:
+        return None
+    try:
+        repo = repo or _git(PACKAGE_DIR, "rev-parse", "--show-toplevel").strip()
+    except (subprocess.CalledProcessError, OSError):
+        return None
+    return _show(repo, commit, path)
+
+
+def request_attrs(src: str | None) -> list[str]:
+    """The assignments of REQUEST_ATTRS in a module's source (class bodies and module level, as source text, in
+    order); a source that does not parse is returned whole (any change counts)."""
+    if not src:
+        return []
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return [src]
+    out = []
+    for node in ast.walk(tree):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        names = [t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None for t in targets]
+        if any(n in REQUEST_ATTRS for n in names):
+            out.append(ast.unparse(node))
+    return out
+
+
 def generation_files(rec: dict) -> list[str]:
     """The files of a changed_datasets record that rule out reusing a generation (dataset / generation / unknown)."""
     return sorted({*rec.get("dataset", []), *rec.get("generation", []), *rec.get("unknown", [])})

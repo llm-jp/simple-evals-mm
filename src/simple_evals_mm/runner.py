@@ -41,13 +41,13 @@ from simple_evals_mm.serving import manifest as server_mf
 # The server manifest's PATH and --from are runtime-only too: the manifest digest is compared through lock.json, and a
 # derived job's copies are already in its trial files.
 RUNTIME_ONLY = ("job_name", "jobs_dir", "n_concurrent", "retry", "generate_only", "judge_model", "allow_dirty",
-                "skip_preflight", "server", "from_job", "allow_data_mismatch", "request_timeout_s")
+                "skip_preflight", "server", "from_job", "reuse_unchanged", "allow_data_mismatch", "request_timeout_s")
 RESUME_REFUSED = "job directory already exists and cannot be resumed with a different config"
 FROM_HINT = ("continue in a new job directory with `sem run --from JOB` (it reuses / regrades / reruns the stored trials "
              "per trial)")
 # runtime-only options recorded per session in lock.json `sessions`
 SESSION_OPTIONS = ("n_concurrent", "retry", "judge_model", "generate_only", "skip_preflight", "allow_dirty", "server",
-                   "from_job", "allow_data_mismatch", "request_timeout_s")
+                   "from_job", "reuse_unchanged", "allow_data_mismatch", "request_timeout_s")
 # Trials that mean the endpoint, not the task, failed: the circuit breaker counts endpoint_unavailable and
 # connection-level failures (refused, DNS, TLS; provider_failed with exception_info.connection). Rate limits, 5xx and
 # timeouts keep retrying with backoff and end as ordinary provider_failed (excluded, `sem job resume -f`).
@@ -76,6 +76,9 @@ DEFAULTS: dict = {
     "server": None,
     # `sem run --from JOB`: reuse / regrade / rerun the source job's trials per (dataset, attempt, task)
     "from_job": None,
+    # with from_job: also copy trials generated before a code / data change when the request the new code renders is
+    # identical to the one sent (derive.unchanged_request); they are verified anew
+    "reuse_unchanged": False,
     # per-request client timeout of the model (s; None = per provider: served engines 6 h, APIs 3600 s); runtime-only
     "request_timeout_s": None,
     # Harbor's RetryConfig: causes retried (None = those with retry=True in errors.POLICY), minus exclude_causes;
@@ -471,13 +474,22 @@ def start_job(cfg: dict, base_url: str | None = None) -> Job:
             print(f"[job] verification-side changes: {', '.join(session['regrade'])} "
                   + ("are verified again at the end of this run" if not cfg.get("generate_only")
                      else "need `sem job regrade` (--generate-only)"))
+    if cfg.get("reuse_unchanged") and not cfg.get("from_job"):
+        raise JobError("--reuse-unchanged needs --from JOB")
     if cfg.get("from_job"):
         src = store_mod.JobStore.from_path(cfg["from_job"])
         if not src.exists():
             raise JobError(f"--from {cfg['from_job']}: not a job directory")
-        job.derived = derive.plan(src, derive_context(job, lock))
+        ctx = derive_context(job, lock)
+        if cfg.get("reuse_unchanged"):
+            problems = derive.check_reuse_unchanged(src.read_lock(), ctx, lock["agent"])
+            if problems:
+                raise JobError(f"--reuse-unchanged: the setting differs from {src.dir} (it reuses trials of the same "
+                               "model, settings, server and agent only):\n" + "\n".join(problems))
+        job.derived = derive.plan(src, ctx)
         lock["derived_from"] = {"job_id": src.read_lock().get("job_id"), "job": os.path.abspath(src.dir),
                                 "commit": (src.read_lock().get("code") or {}).get("commit"),
+                                "reuse_unchanged": bool(cfg.get("reuse_unchanged")),
                                 "counts": {n: v["counts"] for n, v in job.derived.items()}}
     os.makedirs(st.dir, exist_ok=True)
     if diff is not None:
@@ -584,7 +596,8 @@ def derive_context(job: Job, lock: dict) -> derive.Context:
                           commit=(lock.get("code") or {}).get("commit"),
                           verifier_locks={n: d["verifier_lock"] for n, d in lock["datasets"].items()},
                           judge_config=job.judge_config, n_attempts=dict(job.cfg["n_attempts"]),
-                          generate_only=bool(job.cfg.get("generate_only")), sampler_modules=sampler_modules_of(lock))
+                          generate_only=bool(job.cfg.get("generate_only")), sampler_modules=sampler_modules_of(lock),
+                          reuse_unchanged=bool(job.cfg.get("reuse_unchanged")), agent=job.cfg.get("agent") or "direct")
 
 
 # ---------------------------------------------------------------- trials
@@ -871,7 +884,8 @@ def summarize_dataset(st: store_mod.JobStore, name: str, ds=None, cfg: dict | No
                       lock_ds: dict | None = None) -> dict:
     """One dataset of a job: the declared metrics of `ds` (None: the default metrics) applied to each attempt of the
     current verification, mean / std over the attempts, the trial files' state, the trials written per planned
-    attempt and the model / judge cost."""
+    attempt and the model / judge cost (the model cost of the trials this job generated: copies from other jobs are
+    reported apart, as reused_trials / reused_cost_usd)."""
     cfg = cfg if cfg is not None else st.read_config()
     if lock_ds is None:
         try:
@@ -882,7 +896,11 @@ def summarize_dataset(st: store_mod.JobStore, name: str, ds=None, cfg: dict | No
     vid, results = st.read_verification(name)
     agg = ds.aggregate if ds is not None else dataset_mod.aggregate
     per_attempt = {k: agg(rs) for k, rs in sorted(results.items())}
-    model_cost = [(st.read_meta(name, k) or {}).get("usage", {}).get("cost_usd") for k in st.attempts(name)]
+    reused = {k: reused_usage(st, name, k) for k in st.attempts(name)}
+    # copies (`sem run --from`) keep their usage, but their cost was spent by the source job: not counted here
+    meta_cost = {k: (st.read_meta(name, k) or {}).get("usage", {}).get("cost_usd") for k in st.attempts(name)}
+    model_cost = [None if c is None else c - (reused[k]["cost_usd"] or 0.0) for k, c in meta_cost.items()]
+    reused_cost = [r["cost_usd"] for r in reused.values() if r["cost_usd"] is not None]
     judge_cost = [(r.judge or {}).get("cost_usd") for rs in results.values() for r in rs]
     return {
         "verification_id": vid,
@@ -897,7 +915,31 @@ def summarize_dataset(st: store_mod.JobStore, name: str, ds=None, cfg: dict | No
         "across": metrics_mod.across_attempts(results) if ds is None or metrics_mod.plain_mean(ds.metrics) else {},
         "model_cost_usd": round(sum(c for c in model_cost if c is not None), 6) if any(c is not None for c in model_cost) else None,
         "judge_cost_usd": round(sum(c for c in judge_cost if c is not None), 6) if any(c is not None for c in judge_cost) else None,
+        # trials copied from other jobs (`sem run --from`) and their cost, counted in their source job (not above)
+        "reused_trials": sum(r["trials"] for r in reused.values()),
+        "reused_cost_usd": round(sum(reused_cost), 6) if reused_cost else None,
     }
+
+
+def reused_usage(st: store_mod.JobStore, name: str, k: int) -> dict:
+    """{"trials", "cost_usd"} of the trials of attempt k copied into this job (reused_from); only the lines that carry
+    reused_from are parsed."""
+    n, cost = 0, None
+    with open(st.trials_path(name, k), "rb") as f:
+        for line in f:
+            if b'"reused_from"' not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue  # a torn last line
+            if not d.get("reused_from"):
+                continue
+            n += 1
+            c = ((d.get("agent_result") or {}).get("usage") or {}).get("cost_usd")
+            if c is not None:
+                cost = (cost or 0.0) + c
+    return {"trials": n, "cost_usd": round(cost, 6) if cost is not None else None}
 
 
 def drop_failed(st: store_mod.JobStore, causes: set[str]) -> int:
