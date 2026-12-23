@@ -4,7 +4,7 @@
             [-i GLOB] [-x GLOB] [--preset NAME|none] [--effort L] [--max-output-tokens N] [--temperature T] [--top-p P] [--top-k K] [--provider P]
             [--quantization Q] [--model-arg k=v] [--dataset-arg ds.k=v] [-a AGENT] [--agent-arg k=v] [--judge-model M]
             [--generate-only] [--base-url U] [--api-key-name VAR] [--api-format F] [-o JOBS_DIR] [--allow-dirty]
-            [--server MANIFEST] [--from JOB] [--allow-data-mismatch] [--print-config] [--dry-run [--json] [--estimate-from DIR]]
+            [--server MANIFEST] [--from JOB [--reuse-unchanged]] [--allow-data-mismatch] [--print-config] [--dry-run [--json] [--estimate-from DIR]]
                                                                               (-d name@ref: another dataset revision)
     sem job publish JOB --repo ORG/NAME [--public] [--include-gated] | download ORG/NAME [-o JOBS_DIR] [--revision R]
     sem job show JOB [--json] | check JOB | regrade JOB [-d ...] [--judge-model M] | resume -p JOB [-f CAUSE ...]
@@ -110,6 +110,9 @@ def _run_parser(sub) -> None:
     a("-o", "--jobs-dir", help=f"jobs directory (default {store_mod.DEFAULT_JOBS_DIR})")
     a("--server", help="`sem serve` manifest of the served model: base URL, identity checked at start, digest locked")
     a("--from", dest="from_job", help="earlier job: reuse its trials where valid, regrade or rerun the others")
+    a("--reuse-unchanged", action="store_true", default=None,
+      help="with --from: also copy trials generated before a code / data change whose request the new code renders "
+           "identically (same setting required); they are verified anew")
     a("--allow-dirty", action="store_true", default=None, help="run from a dirty tree / unsynced venv: diff recorded, job marked dirty")
     a("--skip-preflight", action="store_true", default=None, help="skip the key / server / dataset checks before the first trial")
     a("--allow-data-mismatch", action="store_true", default=None,
@@ -144,8 +147,8 @@ def build_config(args) -> dict:
                                          "n_tasks", "include", "exclude", "preset", "effort", "max_output_tokens", "temperature",
                                          "top_p", "top_k", "provider", "quantization", "agent", "env", "judge_model",
                                          "generate_only", "api_key_name", "api_format", "jobs_dir", "allow_dirty",
-                                         "skip_preflight", "server", "from_job", "allow_data_mismatch",
-                                         "request_timeout_s")}
+                                         "skip_preflight", "server", "from_job", "reuse_unchanged",
+                                         "allow_data_mismatch", "request_timeout_s")}
     if args.max_retries is not None:
         cli["retry"] = {**cfg["retry"], "max_retries": args.max_retries}
     if args.task_ids:
@@ -242,6 +245,7 @@ def dry_run(cfg: dict, base_url: str | None, estimate_from: list[str] | None = N
 def _from_plan(cfg, out, manifest, dsets, loaded, checksums, commit) -> dict:
     """`--from SRC --dry-run`: reuse / regrade / rerun counts per dataset and their reasons."""
     from simple_evals_mm import derive
+    from simple_evals_mm.agent import get_agent
     from simple_evals_mm.samplers.base import lock_config
     from simple_evals_mm.serving import manifest as server_mf
 
@@ -249,13 +253,30 @@ def _from_plan(cfg, out, manifest, dsets, loaded, checksums, commit) -> dict:
     if not src.exists():
         return {"error": f"{cfg['from_job']}: not a job directory"}
     judge_config = (out.get("judge") or {}).get("config")
+    sampler_config = lock_config(out["model"]["config"])
+    server_digest = server_mf.digest(manifest) if manifest else None
+    note = None
+    if out["model"].get("prepare_error") or (out.get("server") or {}).get("problems"):
+        # no running server / endpoint to resolve the settings against: the source's stand in (`sem run` compares them)
+        src_lock = src.read_lock()
+        sampler_config = lock_config(((src_lock.get("sampler") or {}).get("config")) or {})
+        server_digest = (src_lock.get("server") or {}).get("digest")
+        note = ("the endpoint / server could not be resolved: the source job's sampler config and server manifest "
+                "stand in for this plan; `sem run` compares the real ones")
     ctx = derive.Context(datasets=dsets, tasks=loaded, checksums=checksums,
-                         sampler_config=lock_config(out["model"]["config"]),
-                         server_digest=server_mf.digest(manifest) if manifest else None, commit=commit,
+                         sampler_config=sampler_config, server_digest=server_digest, commit=commit,
                          verifier_locks={n: dataset_mod.verifier_lock(d, judge_config, commit) for n, d in dsets.items()},
                          judge_config=judge_config, n_attempts=out["n_attempts"],
-                         generate_only=bool(cfg.get("generate_only")))
-    return {"source": src.dir, "datasets": derive.summary(derive.plan(src, ctx))}
+                         generate_only=bool(cfg.get("generate_only")), reuse_unchanged=bool(cfg.get("reuse_unchanged")),
+                         agent=cfg.get("agent") or "direct")
+    if ctx.reuse_unchanged:
+        problems = derive.check_reuse_unchanged(src.read_lock(), ctx,
+                                                get_agent(cfg["agent"], **(cfg.get("agent_args") or {})).config())
+        if problems:  # `sem run` refuses
+            return {"source": src.dir, "error": "--reuse-unchanged: the setting differs from the source job",
+                    "problems": problems}
+    return {"source": src.dir, "reuse_unchanged": ctx.reuse_unchanged, **({"note": note} if note else {}),
+            "datasets": derive.summary(derive.plan(src, ctx))}
 
 
 def _dash(v, fmt: str = "{}") -> str:
@@ -273,7 +294,11 @@ def _print_summary(st: store_mod.JobStore) -> None:
     current verification covers every attempt (and its id), the failure causes and the costs ("—" = not reported)."""
     rows = [["dataset", "reward", "95% CI", "pass@k / majority", "trials done/total", "verified", "causes", "cost model",
              "cost judge"]]
+    reused = []
     for name, s in runner.summarize_job(st).items():
+        if s.get("reused_trials"):
+            reused.append(f"{name} {s['reused_trials']}" + (f" (${s['reused_cost_usd']:.4f})" if s.get("reused_cost_usd")
+                                                             is not None else ""))
         r = s["reward"]
         reward = _dash(r, "{:.4f}") + (f" ± {s['std']:.4f}" if s["std"] is not None else "")
         ac = s.get("across") or {}
@@ -297,6 +322,9 @@ def _print_summary(st: store_mod.JobStore) -> None:
         rows.append([name, reward, ci, kk.strip() or "—", trials, ver, ", ".join(f"{c}={n}" for c, n in sorted(causes.items())) or "—",
                      _dash(s["model_cost_usd"], "${:.4f}"), _dash(s["judge_cost_usd"], "${:.4f}")])
     print("\n".join(_table(rows)))
+    if reused:  # `sem run --from`: copies keep their usage; their cost is the source job's ("cost model" leaves it out)
+        src = (st.read_lock().get("derived_from") or {}).get("job") or "the source job"
+        print(f"reused    trials copied from {src}: {', '.join(reused)}; not in \"cost model\"")
     seen = sorted({c for r in rows[1:] for c in (x.split("=")[0] for x in r[6].split(", ")) if c in errors.POLICY})
     for i, c in enumerate(seen):  # what each cause shown means (errors.POLICY / NEXT_STEP, docs/jobs/failures.md)
         how = "counted as 0" if errors.POLICY[c].counts_in_score else "excluded from the score"
@@ -383,7 +411,19 @@ def print_plan(plan: dict) -> None:
         print(f"checks    commit {str(c.get('commit'))[:12]} ({c.get('describe')}), version {c.get('version')}, "
               f"{'dirty: ' + str(len(probs)) + ' problem(s) (sem run refuses without --allow-dirty)' if probs else 'clean'}")
     if plan.get("from"):
-        print(f"from      {json.dumps(plan['from'], default=str)[:300]}")
+        fr = plan["from"]
+        print(f"from      {fr.get('source')}" + (" (--reuse-unchanged)" if fr.get("reuse_unchanged") else "")
+              + (f": {fr['error']}" if fr.get("error") else ""))
+        for p in fr.get("problems") or []:
+            print(p)
+        if fr.get("note"):
+            print(f"  note: {fr['note']}")
+        for name, d in (fr.get("datasets") or {}).items():
+            c, rr = d["counts"], d.get("rerun_tasks") or {}
+            print(f"  {name}: reuse {c['reuse']}, regrade {c['regrade']}, rerun {c['rerun']}"
+                  + (f" ({len(rr)} task(s): {', '.join(sorted(rr)[:10])}{' ...' if len(rr) > 10 else ''})" if rr else ""))
+            for reason, n in sorted(d["reasons"].items(), key=lambda kv: -kv[1]):
+                print(f"    {n:6d}  {reason[:160]}")
     print(f"total     {todo} trial(s) to run, {done} done (full plan: --dry-run --json)")
     if plan.get("estimate") and todo:
         from simple_evals_mm import estimate

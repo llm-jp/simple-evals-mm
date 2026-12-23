@@ -87,8 +87,19 @@ A derived job reuses an earlier job's trials where valid. For each (dataset, att
 | RERUN | no source trial, a transient source failure, changed task content, another generation lock, or the dataset's own or generation files changed since the trial was generated |
 
 Copies record their source (`reused_from`), and lock.json records `derived_from` with the counts.
-`--from SRC --dry-run` prints the counts per dataset and the reasons. Datasets graded at corpus level (OmniDocBench)
-re-verify every trial.
+`--from SRC --dry-run` prints the counts per dataset, the reasons and the tasks to generate. Datasets graded at corpus
+level (OmniDocBench) re-verify every trial.
+
+`--reuse-unchanged` (opt-in) relaxes the last RERUN rule: a trial generated before the dataset's own or generation
+files changed is copied and verified anew (REGRADE) when the request the new code renders for it is identical to the
+one it sent (texts, images by content hash, the dataset's assistant turns, the earlier answers replayed), its seed
+is the one sent now and no unrecorded request attribute of the dataset (`send_history`) changed. Changed framework
+files must be covered: the message side (dataset base, data sources, message types) by the rendered request, the
+error policy only for trials without a failure, the job's sampler code by golden request bodies of its API format
+equal at both commits (the model's own body must exist at both when it exists now) and no refitted max tokens; the
+agent, the trial code and unknown files still rerun. The run is refused when the model, the resolved settings and
+request body, the endpoint or server manifest or the agent differ from the source job. Copies keep their usage;
+their cost counts in the source job (`sem job show` lists it apart from the model cost).
 
 ## Failure causes
 
