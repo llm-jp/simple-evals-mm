@@ -7,6 +7,12 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Hugging Face datasets keep to their pinned commit offline. With `HF_HUB_OFFLINE=1` the `datasets` library cannot
+  resolve a revision and loads the repo's most recently written cache, whatever its commit. With two commits of
+  MathArena/apex_2025 cached, it loaded 9 tasks instead of the pinned 12, and the job stopped on the
+  `datasets.lock` check. `sources.hf_dataset` (and the gated loader) now read the pinned commit's cache, or stop
+  with the fix when it is not cached. The configs of an all-configs dataset come from that commit's dataset card,
+  and online, a fallback to another commit's cache (the Hub not answering) is refused. Data and tasks are unchanged.
 - OmniDocBench: a page with more than ~990 predicted formulas no longer crashes the attempt's verification. The
   official evaluator (unchanged) now runs through `tasks/mdpbench_eval/deep_recursion.py`, as MDPBench's does, with
   Python's recursion limit raised to 1000 + the longest prediction's length. The v1.6 display-formula matching
