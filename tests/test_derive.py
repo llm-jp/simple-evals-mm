@@ -475,3 +475,17 @@ def test_copied_trials_cost_counted_in_their_source_job(env):
     a, b = runner.summarize_job(s["store"]("a"))["arith"], runner.summarize_job(s["store"]("b"))["arith"]
     assert a["model_cost_usd"] == 0.5 and a["reused_trials"] == 0
     assert (b["model_cost_usd"], b["reused_trials"], b["reused_cost_usd"]) == (0.25, 2, 0.5)
+
+
+def test_reuse_unchanged_dry_run_without_a_server(pic, monkeypatch):
+    """No endpoint to resolve the settings against (a served model whose server is not up): the dry run plans with the
+    source's sampler config and server manifest, and says so."""
+    s = pic
+    s["v2"] = {"3+3?": {"q": "3+3? (a number)"}}
+
+    def down(self):
+        raise ConnectionError("no server")
+
+    monkeypatch.setattr(SettingsSampler, "prepare", down, raising=False)
+    fr = _dry(s, "--reuse-unchanged")
+    assert "stand in" in fr["note"] and fr["datasets"]["arith"]["rerun_tasks"] == {"3+3?": [1]}

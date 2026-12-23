@@ -253,9 +253,18 @@ def _from_plan(cfg, out, manifest, dsets, loaded, checksums, commit) -> dict:
     if not src.exists():
         return {"error": f"{cfg['from_job']}: not a job directory"}
     judge_config = (out.get("judge") or {}).get("config")
+    sampler_config = lock_config(out["model"]["config"])
+    server_digest = server_mf.digest(manifest) if manifest else None
+    note = None
+    if out["model"].get("prepare_error") or (out.get("server") or {}).get("problems"):
+        # no running server / endpoint to resolve the settings against: the source's stand in (`sem run` compares them)
+        src_lock = src.read_lock()
+        sampler_config = lock_config(((src_lock.get("sampler") or {}).get("config")) or {})
+        server_digest = (src_lock.get("server") or {}).get("digest")
+        note = ("the endpoint / server could not be resolved: the source job's sampler config and server manifest "
+                "stand in for this plan; `sem run` compares the real ones")
     ctx = derive.Context(datasets=dsets, tasks=loaded, checksums=checksums,
-                         sampler_config=lock_config(out["model"]["config"]),
-                         server_digest=server_mf.digest(manifest) if manifest else None, commit=commit,
+                         sampler_config=sampler_config, server_digest=server_digest, commit=commit,
                          verifier_locks={n: dataset_mod.verifier_lock(d, judge_config, commit) for n, d in dsets.items()},
                          judge_config=judge_config, n_attempts=out["n_attempts"],
                          generate_only=bool(cfg.get("generate_only")), reuse_unchanged=bool(cfg.get("reuse_unchanged")),
@@ -266,7 +275,8 @@ def _from_plan(cfg, out, manifest, dsets, loaded, checksums, commit) -> dict:
         if problems:  # `sem run` refuses
             return {"source": src.dir, "error": "--reuse-unchanged: the setting differs from the source job",
                     "problems": problems}
-    return {"source": src.dir, "reuse_unchanged": ctx.reuse_unchanged, "datasets": derive.summary(derive.plan(src, ctx))}
+    return {"source": src.dir, "reuse_unchanged": ctx.reuse_unchanged, **({"note": note} if note else {}),
+            "datasets": derive.summary(derive.plan(src, ctx))}
 
 
 def _dash(v, fmt: str = "{}") -> str:
@@ -406,6 +416,8 @@ def print_plan(plan: dict) -> None:
               + (f": {fr['error']}" if fr.get("error") else ""))
         for p in fr.get("problems") or []:
             print(p)
+        if fr.get("note"):
+            print(f"  note: {fr['note']}")
         for name, d in (fr.get("datasets") or {}).items():
             c, rr = d["counts"], d.get("rerun_tasks") or {}
             print(f"  {name}: reuse {c['reuse']}, regrade {c['regrade']}, rerun {c['rerun']}"
