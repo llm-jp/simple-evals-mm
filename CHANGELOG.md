@@ -13,6 +13,13 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   `datasets.lock` check. `sources.hf_dataset` (and the gated loader) now read the pinned commit's cache, or stop
   with the fix when it is not cached. The configs of an all-configs dataset come from that commit's dataset card,
   and online, a fallback to another commit's cache (the Hub not answering) is refused. Data and tasks are unchanged.
+- OmniDocBench: a page with more than ~990 predicted formulas no longer crashes the attempt's verification. The
+  official evaluator (unchanged) now runs through `tasks/mdpbench_eval/deep_recursion.py`, as MDPBench's does, with
+  Python's recursion limit raised to 1000 + the longest prediction's length. The v1.6 display-formula matching
+  recurses once per predicted formula, and one Molmo2-8B page (~1,430 formulas) raised RecursionError, which left
+  every page of the attempt unscored and stopped the job with "unexpected failure". Scores of pages that ran before
+  are unchanged (a finished job rescored gives the same per-page scores). Verify a job that crashed there with
+  `sem job regrade -d omnidocbench`.
 - Site: new rows Muse Glimmer 1.5 30B (xhigh), DeepSeek-V4.1-Flash-1214 (max, self-served), Inkling 2 Small (max)
   and Molmo3-8B (the shared protocol; no effort control); Gemma 4 12B gains GDP.pdf (`gemma4-12b__high__gdp3`, all 500 trials answered).
 - Leaderboard spec: a setting's `notes: {dataset: note}` puts a note on a shown cell; the page marks it with § and
