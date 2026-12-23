@@ -489,3 +489,11 @@ def test_reuse_unchanged_dry_run_without_a_server(pic, monkeypatch):
     monkeypatch.setattr(SettingsSampler, "prepare", down, raising=False)
     fr = _dry(s, "--reuse-unchanged")
     assert "stand in" in fr["note"] and fr["datasets"]["arith"]["rerun_tasks"] == {"3+3?": [1]}
+
+
+def test_sampler_diff_compares_the_config_as_stored():
+    """lock.json holds JSON (a tuple of the live config is a list there): not a difference."""
+    ctx = derive.Context(datasets={}, tasks={}, checksums={}, sampler_config={"efforts": ("low", "high")},
+                         server_digest=None, commit=None, verifier_locks={}, judge_config=None, n_attempts=1)
+    assert derive._sampler_diff({"sampler": {"config": {"efforts": ["low", "high"]}}}, ctx) == []
+    assert derive._sampler_diff({"sampler": {"config": {"efforts": ["low"]}}}, ctx) == ["efforts"]

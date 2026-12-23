@@ -153,7 +153,8 @@ def _sampler_diff(src_lock: dict, ctx: Context) -> list[str]:
     from simple_evals_mm.samplers.base import lock_config
 
     old = lock_config(((src_lock.get("sampler") or {}).get("config")) or {}) or {}
-    return [line.strip().split(":", 1)[0] for line in diff_dicts(old, ctx.sampler_config or {})]
+    new = json.loads(json.dumps(ctx.sampler_config or {}, default=str))  # as stored: tuples are lists in lock.json
+    return [line.strip().split(":", 1)[0] for line in diff_dicts(old, new)]
 
 
 def plan(src: store_mod.JobStore, ctx: Context, changed_datasets=None, show=None) -> dict:
