@@ -79,6 +79,7 @@ nav.links a[aria-current="page"]::after { content: ""; position: absolute; left:
 .cta.primary { color: var(--bg); background: var(--text-primary); border-color: var(--text-primary); }
 .cta.primary:hover { opacity: .88; }
 .controls.table-top { margin: 40px 0 8px; }  /* clear of the chart above, close to its table (proximity) */
+.controls.chart-top { margin: 40px 0 8px; }  /* the scatter has its own row, as the table */
 .eyebrow { font-family: var(--mono); font-size: 12px; color: var(--text-muted); margin: 0 0 6px; }
 
 section { padding: 36px 0; }
