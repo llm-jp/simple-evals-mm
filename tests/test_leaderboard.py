@@ -818,3 +818,14 @@ def test_each_organisation_line_has_at_most_one_current_flagship():
     for name in ("trends-view.js", os.path.join("trends", "index.html")):
         with open(os.path.join(root, name), encoding="utf-8") as f:
             assert "let flagOnly = !/(?:^|&)tf=all(?:&|$)/" in f.read(), name
+
+
+def test_the_time_charts_state_the_gap_only():
+    """The SEM-ECI time charts give the current gap and no delay: their lines start at the earliest model evaluated
+    here, so a "how long after proprietary" figure would measure the coverage; the card says so."""
+    root = os.path.join(os.path.dirname(__file__), "..", "site")
+    for name in ("trends-view.js", os.path.join("trends", "index.html")):
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            src = f.read()
+        assert "after proprietary did" not in src and "fmtLag" not in src, name
+        assert "earlier releases that were not evaluated are not shown" in src, name

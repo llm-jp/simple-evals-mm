@@ -112,19 +112,15 @@
   // 1. over time: each model's best setting, and the running best (frontier) of proprietary and of open-weight models
   const isProp = s => s.type === "proprietary";
   const DAY = 864e5;
-  const fmtLag = d => d < 63 ? `${Math.round(d / 7)} weeks` : `${(d / 30.44).toFixed(1).replace(/\.0$/, "")} months`;
-  // the summary of the two frontiers: the gap now (the last values of the two running bests) and, when it can be
-  // told, how long after proprietary models open-weight models reached their best value
+  // the summary of the two frontiers: the gap now (the last values of the two running bests). No "how long after"
+  // figure: the lines start at the earliest model evaluated here, so a delay would measure our coverage
   function gapText(fP, fO) {
     if (!fP.length || !fO.length) return null;
     const p = fP[fP.length - 1], o = fO[fO.length - 1], gap = p.index - o.index;
-    const head = gap >= 0 ? `Gap now: ${gap.toFixed(1)} ${idxName()} points` : `Open-weight leads by ${(-gap).toFixed(1)} ${idxName()} points`;
+    const head = gap >= 0 ? `Gap now: ${gap.toFixed(1)} points between the best proprietary and the best open-weight model`
+      : `Open-weight leads by ${(-gap).toFixed(1)} points`;
     const sub = `best proprietary ${p.index.toFixed(1)} (${p.model}) vs best open-weight ${o.index.toFixed(1)} (${o.model})`;
-    // lag: the first proprietary record at or above the open-weight best; unknown (left out) when the earliest
-    // proprietary model shown is already above it, or when open-weight got there first
-    const q = fP.find(x => x.index >= o.index), d = q ? (Date.parse(o.released) - Date.parse(q.released)) / DAY : null;
-    const lag = q && q !== fP[0] && d > 0 ? `Open-weight reached ${o.index.toFixed(1)} on ${o.released}, ${fmtLag(d)} after proprietary did (${q.model}, ${q.released}).` : "";
-    return { gap, head, sub, lag };
+    return { gap, head, sub };
   }
   function wrapText(t, n) { const out = []; let line = ""; for (const w of t.split(" ")) { if (line && (line + " " + w).length > n) { out.push(line); line = w; } else line = line ? line + " " + w : w; } if (line) out.push(line); return out; }
   function drawTime() {
@@ -137,8 +133,8 @@
     const G = gapText(fP, fO);
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg);
     // the summary at the top left (phones: under the mark, wrapped)
-    const lines = G ? (nw ? [...wrapText(G.head, 44).map(t => [t, 1]), ...wrapText(G.sub + ". " + G.lag, 56).map(t => [t, 0])]
-                          : [[G.head, 1], [G.sub + ".", 0], ...(G.lag ? [[G.lag, 0]] : [])]) : [];
+    const lines = G ? (nw ? [...wrapText(G.head, 44).map(t => [t, 1]), ...wrapText(G.sub + ".", 56).map(t => [t, 0])]
+                          : [[G.head, 1], [G.sub + ".", 0]]) : [];
     const top0 = nw ? 40 : 18, T0 = top0 + lines.length * 16 + (lines.length ? 10 : 0);
     const H = (nw ? Math.round(W * 1.05) : 470) + (nw ? T0 - 36 : 0), M = nw ? {l: 42, r: 12, t: Math.max(36, T0), b: 44} : {l: 56, r: 118, t: Math.max(40, T0), b: 44};
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -190,7 +186,7 @@
     const only = HLM.size ? pts.filter(p => HLM.has(p.s.model_key)).sort((a, b) => b.s.index - a.s.index)
       : flagOnly ? [...pts].sort((a, b) => (rec.has(b.s) - rec.has(a.s)) || b.s.index - a.s.index)
       : [...pts.filter(p => rec.has(p.s)).sort((a, b) => b.s.index - a.s.index), ...pts.filter(p => !rec.has(p.s) && p.s.logo === "llmjp")];
-    document.getElementById("time-fn").textContent = `${idxName()}: ${T.n_questions.toLocaleString()} questions of ${T.benchmarks.length} benchmarks · ${flagOnly ? `points: the ${pts.length} flagship releases (of ${best.length} models); lines: the running best of every model` : "each model at its best setting shown"}, by release date · data as of ${(window.LB || {}).updated || ""}`;
+    document.getElementById("time-fn").textContent = `${idxName()}: ${T.n_questions.toLocaleString()} questions of ${T.benchmarks.length} benchmarks · ${flagOnly ? `points: the ${pts.length} flagship releases (of ${best.length} models); lines: the running best of every model` : "each model at its best setting shown"}, by release date · data as of ${(window.LB || {}).updated || ""} · Lines connect the models evaluated here; earlier releases that were not evaluated are not shown.`;
     labels(svg, pts, W, M, s => s.model, only, nw ? 10 : 12, Infinity, avoid);
   }
 

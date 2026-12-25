@@ -15,6 +15,9 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   coverage in Epoch's ECI): their All value is estimated from the text questions only. Multimodal leaves them out and
   Text is unchanged; the anchors are unchanged. The site draws their points hollow and tags them "text-only".
 - Site: LLM-jp-4.2 8B thinking (text-only, effort high) added.
+- Site: the SEM-ECI time charts no longer state a delay ("open-weight reached X, N weeks after proprietary"): the
+  lines start at the earliest model evaluated here, so it measured our coverage. Only the current gap is shown, with
+  the note "Lines connect the models evaluated here; earlier releases that were not evaluated are not shown."
 - Site: Qwen3.8 Flash is removed from the site (leaderboard rows, SEM-ECI, Parity); SEM-ECI and the data are rebuilt
   without it.
 - Site: the SEM-ECI time charts (Leaderboard card and Trends) show each organisation's flagship releases as points by
