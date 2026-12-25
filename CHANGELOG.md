@@ -7,6 +7,10 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site: cost of a self-served model is estimated only at the developer's own API price (DeepSeek-V4.1-Flash-1214:
+  DeepSeek 0.3 / 1.2 USD per 1M; Qwen3.8-27B: Alibaba 0.425 / 2.55; Qwen4-35B-A3B: Alibaba 0.06 / 0.36). Models whose
+  developer has no API (Gemma 4, Muse Glimmer, Qwen3.5-9B, Inkling 2) have no cost. The scatter shows output tokens by
+  default (`x=cost` for cost).
 - Site: the Leaderboard has a "SEM-ECI over time" card after Cost & tokens: the Trends page's time chart
   (proprietary and open-weight running bests, the gap now, All / Multimodal / Text as `idx=`) with a link to the
   Trends page, which keeps every chart. It follows Best / All, Configs and Highlight models, and shows older versions
