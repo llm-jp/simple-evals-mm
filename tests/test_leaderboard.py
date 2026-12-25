@@ -272,6 +272,28 @@ def test_refusal_served_without_manifest_selection_and_spec(lb):
     assert "job effort None is not the setting's effort high" in reasons["a"] and "not found" in reasons["b"]
 
 
+def test_superseded_by_is_checked_and_carried_to_the_page(lb):
+    """A model's `superseded_by` (a newer version; the Leaderboard pages hide the older one by default) must name
+    another model row, and reaches data.js."""
+    _clean(lb)
+    p = lb["spec"]([{"label": "a", "job": "j"}])
+    with open(p) as f:
+        doc = json.load(f)
+    doc["models"].append({**doc["models"][0], "key": "m2", "name": "Model 2"})
+    doc["models"][0]["superseded_by"] = "m2"
+    with open(p, "w") as f:
+        json.dump(doc, f)
+    data, _ = lb["build"](p)
+    rows = {m["key"]: m for m in data["models"]}
+    assert rows["m"]["superseded_by"] == "m2" and "superseded_by" not in rows["m2"]
+    for bad in ("nope", "m"):
+        doc["models"][0]["superseded_by"] = bad
+        with open(p, "w") as f:
+            json.dump(doc, f)
+        with pytest.raises(leaderboard.SpecError, match="superseded_by must name another model key"):
+            leaderboard.load_spec(p)
+
+
 def test_allow_refs_accepts_a_recorded_ref(lb):
     st = _clean(lb)
     _edit_json(os.path.join(st.dir, "lock.json"), lambda d: d["datasets"]["arith"].update(data_lock="none"))
