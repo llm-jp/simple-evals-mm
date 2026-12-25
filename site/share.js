@@ -1,4 +1,4 @@
-// Shareable views, used by the leaderboard, Trends and Analysis pages:
+// Shareable views, used by the leaderboard and Trends pages:
 //  * section links: every h2 / h3 of <main> gets an id and a "#" that puts the section's URL in the address bar and
 //    copies it (with the page's current view state);
 //  * view state in the query string (?k=v&...), so a section anchor (#...) can follow it; links of the earlier

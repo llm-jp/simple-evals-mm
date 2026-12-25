@@ -850,18 +850,6 @@ def cmd_site(args) -> int:
             print(f"  {name}: {problem or 'rows match'}")
         print(f"wrote {args.out}: {rep['settings']} setting(s), {rep['datasets']} dataset(s)")
         return 0
-    if args.site_cmd == "analysis":
-        from simple_evals_mm import analysis
-
-        try:
-            data = analysis.build(args.spec, jobs_dir=args.jobs_dir, n_samples=args.samples)
-        except (leaderboard.SpecError, OSError) as e:
-            print(f"error: {e}", file=sys.stderr)
-            return 2
-        analysis.write_js(data, args.out)
-        print(f"wrote {args.out}: {len(data['settings'])} setting(s), samples of {len(data['samples'])} dataset(s)")
-        return 0
-
     try:
         data, report = leaderboard.build(args.spec, jobs_dir=args.jobs_dir, repo=args.repo, references=args.references,
                                          comparability=not args.no_compare)
@@ -1040,12 +1028,6 @@ def make_parser() -> argparse.ArgumentParser:
     pr.add_argument("--jobs-dir")
     pr.add_argument("--out", default="site/results")
     pr.add_argument("--check", action="store_true", help="fetch a few viewer rows per dataset and check they match")
-    pa = site.add_parser("analysis", help="site/analysis.js: failure causes, output lengths, effort flips and sample "
-                                          "answers per dataset (local check first: the samples quote benchmark data)")
-    pa.add_argument("spec", nargs="?", default="site/leaderboard.yaml")
-    pa.add_argument("--jobs-dir")
-    pa.add_argument("--out", default="site/analysis.js")
-    pa.add_argument("--samples", type=int, default=5, help="sample tasks per dataset (default 5)")
     p = site.add_parser("build", help="site/data.js from the jobs a leaderboard spec names (refused datasets reported)")
     p.add_argument("spec", nargs="?", default="site/leaderboard.yaml", help="leaderboard spec (default site/leaderboard.yaml)")
     p.add_argument("-o", "--out", default="site/data.js")
