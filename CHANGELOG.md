@@ -16,6 +16,15 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   a benchmark counts once `min_settings` settings have it. The anchors still fix SEM-ECI's scale at 150 and 100; an
   anchor's capability is fitted on the benchmarks it has.
 - Removed: the Analysis page (`site/analysis.html`) and `sem site analysis`.
+- Site: a redesign. The home page opens with what it shows ("LLMs and VLMs on English and Japanese benchmarks", one
+  line of context, the benchmark / model counts and the update date) instead of a second "simple-evals-mm" title, and a
+  sticky section nav (Ranking, Cost & tokens, Table, All results, Citation) follows it. "About simple-evals-mm" and
+  "Parity with model cards" move to their own pages (`about/`, `parity/`, in the top nav; old `#about`, `#parity` and
+  `#pn-<n>` links redirect there). Every page shares one header (Leaderboard, Trends, Explore, Parity, Docs, About,
+  GitHub), one footer, a serif heading face (Source Serif 4 Display, self-hosted under `site/assets/fonts/` with its
+  OFL licence) on one type scale, 8px spacing, lighter card and table lines, segmented controls as a tray with the
+  chosen option raised, and one height for every control. Tables get a light bar under each score; the leaderboard
+  table's header stays in view on wide screens. Organization logos now load on the pages in a subdirectory too.
 - Site: the charts state their conclusion. The cost (or output tokens) vs score chart draws the Pareto frontier (the
   settings shown that no other beats with a score as high for a cost as low) as a step line, and names only the
   frontier's settings, the top 5 and LLM-jp's (the others on hover). Trends' SEM-ECI by release date draws the running

@@ -402,8 +402,10 @@ def test_data_js_has_the_keys_the_page_reads(lb):
     check("j", job, text=panel)
     check("c", cell, text=panel)
     check("p", cell["prov"], text=panel)
+    with open(os.path.join(SITE, "parity", "index.html"), encoding="utf-8") as f:  # the Parity page
+        parity_page = f.read()
     parity_js = script[script.index("function parityTitle"):script.index("function renderTable")] \
-        + script[script.index("// Parity with model cards"):]
+        + parity_page[parity_page.index("// Parity with model cards"):]
     optional_p = {"diff", "tol", "reason", "submetric", "ours", "card_name", "note", "link"}  # absent when not applicable
     check("p", set(cell["parity"]) | optional_p, text=parity_js)
     check("ep", job["endpoint"], text=panel)
