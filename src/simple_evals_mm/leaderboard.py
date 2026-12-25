@@ -917,31 +917,39 @@ def write_data_js(data: dict, out: str) -> None:
     os.replace(out + ".part", out)
 
 
-def _version_urls(html: str, site_dir: str, names: tuple[str, ...]) -> str:
+def _version_urls(html: str, site_dir: str, names: tuple[str, ...], page_dir: str = "") -> str:
+    """`names`: files relative to the site root; a page in a subdirectory (`page_dir`) links them as "../name"."""
     for name in names:
         f = os.path.join(site_dir, name)
         if os.path.exists(f):
             with open(f, "rb") as fh:
                 v = hashlib.sha256(fh.read()).hexdigest()[:10]
-            html = re.sub(rf'(["\']){re.escape(name)}(\?v=[0-9a-f]+)?(["\'])', rf"\g<1>{name}?v={v}\g<3>", html)
+            url = os.path.relpath(name, page_dir or ".").replace(os.sep, "/")
+            html = re.sub(rf'(["\']){re.escape(url)}(\?v=[0-9a-f]+)?(["\'])', rf"\g<1>{url}?v={v}\g<3>", html)
     return html
 
 
 OG_PAGES = ("index.html", "changelog.html", "analysis.html", "explore/index.html", "trends/index.html", "docs/index.html")
 
 
+# the pages whose local scripts and styles stamp_assets versions, with those files (relative to the site root)
+STAMPED = {"changelog.html": ("style.css", "changelog.js", "theme.js"),
+          "index.html": ("style.css", "logos.js", "data.js", "charts.js", "share.js", "theme.js"),
+          "analysis.html": ("style.css", "analysis.js", "share.js", "theme.js"),
+          "trends/index.html": ("style.css", "logos.js", "charts.js", "data.js", "trends.js", "share.js", "theme.js"),
+          "explore/index.html": ("style.css", "explore/source.js", "data.js", "theme.js"),
+          "docs/index.html": ("style.css", "theme.js")}
+
+
 def stamp_assets(site_dir: str) -> None:
-    """Version the asset URLs in index.html and changelog.html (?v=<content hash>), so a browser that cached an older
-    copy (GitHub Pages: max-age=600) cannot pair the new page with stale data or styles."""
-    pages = {"changelog.html": ("style.css", "changelog.js"),
-             "index.html": ("style.css", "logos.js", "data.js", "share.js"),
-             "analysis.html": ("style.css", "analysis.js", "share.js")}
-    for page, names in pages.items():
+    """Version the asset URLs of the site's pages (?v=<content hash>), so a browser that cached an older copy (GitHub
+    Pages: max-age=600) cannot pair the new page with stale data, scripts or styles."""
+    for page, names in STAMPED.items():
         p = os.path.join(site_dir, page)
         if not os.path.exists(p):
             continue
         with open(p, encoding="utf-8") as fh:
-            html = _version_urls(fh.read(), site_dir, names)
+            html = _version_urls(fh.read(), site_dir, names, os.path.dirname(page))
         with open(p, "w", encoding="utf-8") as fh:
             fh.write(html)
     og = os.path.join(site_dir, "assets", "og-image.png")

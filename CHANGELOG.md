@@ -7,6 +7,23 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Leaderboard site: a ranking bar chart above the cost-versus-score chart. It has one bar per shown model setting,
+  highest score first. The score is printed in the bar, and under each bar are the organization's logo and the name
+  with the effort level. It follows the same controls as the chart and the table (score, Benchmarks, Best / All
+  effort levels, Configs). Settings with no value for the chosen score are left out, and a text-only subset is a
+  checkered bar. Over 25 settings, a "Show all" button shows the rest. On narrow screens the chart scrolls sideways.
+  In Best, two effort levels with equal scores now resolve to the higher one in the charts as well, as in the table.
+- Site: one organization palette (`site/logos.js`, checked for colour-blind separation) for every chart. The
+  cost-versus-score chart and Trends' SEM-ECI over time now draw coloured points with neutral labels, with the
+  organization legend above the plot (shared by the charts: `site/charts.js`). The chart cards carry a title,
+  subtitle and the simple-evals-mm mark. "Download graph" saves the card as shown. The ranking prints whole numbers
+  in the bars (one decimal in the tooltip and the table). Point names sit right next to their dots, with a thin leader
+  line when they had to move, or are left to the hover card when there is no room.
+- Site: the dark theme and its toggle are removed; the site is light only (a saved dark preference is dropped).
+- Trends: the leaderboard's Configs filter (All / Proprietary / Open-weight / ≤ 100B / None and per-model levels,
+  kept in the link as `off=`). It only hides points: SEM-ECI values do not change.
+- `sem site build`: the Trends, Explore and Docs pages, and `theme.js` on every page, get the `?v=<content hash>`
+  asset stamps too, so a cached older script or style cannot pair with a new page.
 - `sem serve`: the probe also pins template variables that default to today through themselves
   (`{% set X = X | default(strftime_now(FMT) ...) %}`, Muse Glimmer 1.5's `current_date`). Before, such a server's
   probe hash changed with the day it started, so `--reuse-unchanged` refused a source job served on another day.

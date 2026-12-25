@@ -1,4 +1,4 @@
-// Developer logos (24x24 SVG path data) and brand colors, copied from JFinBench's data.js.
+// Developer logos (24x24 SVG path data, copied from JFinBench's data.js) and the organization palette.
 // Keys are referenced by the model rows of site/leaderboard.yaml (`logo`); a missing key falls back to the developer initial.
 window.LB_LOGOS = {
  "logos": {
@@ -20,20 +20,28 @@ window.LB_LOGOS = {
   "llmjp": "assets/llm-jp-logo.png",
   "inkling": "assets/inkling-logo.png"
  },
- "logoColors": {
-  "zai": "#1a1a1a",
-  "google": "#4285F4",
-  "llmjp": "#2563EB",
-  "inkling": "#000000",
-  "anthropic": "#191919",
-  "openai": "#000000",
-  "googlegemini": "#8E75B2",
-  "meta": "#0467DF",
-  "kimi": "#000000",
-  "deepseek": "#5786FE",
-  "xiaomi": "#FF6900",
-  "qwen": "#6950EF",
-  "mistralai": "#FA520F",
-  "_fallback": "#2D2D2D"
+ // The organization palette, the one source of org colours on the site (bars, dots, logos, legends, Trends): per logo
+ // key, the fill and the text colour to put on it. Chromatic slots are the brands' colours moved until every pair
+ // stays apart in normal and colour-blind vision (dataviz validator, all pairs: normal-vision dE >= 16, protan/deutan
+ // dE >= 8.9) with contrast >= 3:1 against the page surface and white (googlegemini, not on the leaderboard now:
+ // 2.96:1). Near-black brands share near-black, as their brands do: tell them apart by logo and name.
+ // xiaomi and mistralai are not on the leaderboard and were not validated against Qwen's orange.
+ "orgColors": {
+  "anthropic":    {"fill": "#a05431", "text": "#ffffff"},
+  "google":       {"fill": "#23a353", "text": "#ffffff"},
+  "qwen":         {"fill": "#fc5711", "text": "#ffffff"},
+  "deepseek":     {"fill": "#635fa6", "text": "#ffffff"},
+  "meta":         {"fill": "#1053ff", "text": "#ffffff"},
+  "llmjp":        {"fill": "#019ec2", "text": "#ffffff"},
+  "googlegemini": {"fill": "#9b80fe", "text": "#ffffff"},
+  "xiaomi":       {"fill": "#e65c00", "text": "#ffffff"},
+  "mistralai":    {"fill": "#d9341a", "text": "#ffffff"},
+  "openai":       {"fill": "#111111", "text": "#ffffff"},
+  "kimi":         {"fill": "#1f1f1f", "text": "#ffffff"},
+  "zai":          {"fill": "#2e2e2e", "text": "#ffffff"},
+  "inkling":      {"fill": "#5c5c5c", "text": "#ffffff"},
+  "_fallback":    {"fill": "#85847f", "text": "#ffffff"}
  }
 };
+// an organization's colour: {fill, text}
+window.LB_ORG = logo => window.LB_LOGOS.orgColors[logo] || window.LB_LOGOS.orgColors._fallback;

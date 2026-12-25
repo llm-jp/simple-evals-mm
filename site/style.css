@@ -14,41 +14,6 @@
   --code-bg: #f4f3f0;
   --pre-bg: #f3f5f8;  /* code blocks: a cool grey that stands apart from the white page */
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #121211;
-  --surface-1: #1a1a19;
-  --surface-2: #232321;
-  --border: #33332f;
-  --text-primary: #f0efec;
-  --text-secondary: #c3c2b7;
-  --text-muted: #8f8e86;
-  --grid: #2a2a27;
-  --frontier: #e6e5df;
-  --frontier-fill: rgba(230, 229, 223, 0.05);
-  --accent: #3987e5;
-  --code-bg: #232321;
-  --pre-bg: #1d1f23;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #121211;
-    --surface-1: #1a1a19;
-    --surface-2: #232321;
-    --border: #33332f;
-    --text-primary: #f0efec;
-    --text-secondary: #c3c2b7;
-    --text-muted: #8f8e86;
-    --grid: #2a2a27;
-    --frontier: #e6e5df;
-    --frontier-fill: rgba(230, 229, 223, 0.05);
-    --accent: #3987e5;
-    --code-bg: #232321;
-    --pre-bg: #1d1f23;
-  }
-}
 /* shared design tokens (every page): LLM-jp's logo colours as the accents, one set of outcome colours, monospace
    lowercase field labels like the brand name, one effort tag */
 :root {
@@ -62,9 +27,6 @@
   --cut-bg: rgba(232, 168, 112, .24); --cut-fg: #9a5418;
   --excl-bg: rgba(160, 144, 232, .22); --excl-fg: #5f4fb8;
   --blue-bg: rgba(128, 168, 232, .22); --blue-fg: #2f5fa8;
-}
-:root[data-theme-shown="dark"] {
-  --pass-fg: #8fe6c6; --fail-fg: #f3a3c4; --cut-fg: #f2bf8e; --excl-fg: #c0b5f7; --blue-fg: #a9c6f2;
 }
 .ml { font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--text-muted); text-transform: none; letter-spacing: 0; }
 .obadge { font-family: var(--mono); font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-secondary); white-space: nowrap; }
@@ -145,7 +107,7 @@ svg.chart { width: 100%; height: auto; display: block; font-family: inherit; }
 .axis-title { fill: var(--text-secondary); font-size: 13px; }
 .gridline { stroke: var(--grid); stroke-width: 1; }
 .mlabel { fill: var(--text-primary); font-size: 12px; font-weight: 600; pointer-events: none; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
-.elabel { fill: var(--text-muted); font-size: 10.5px; pointer-events: none; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
+.elabel { fill: var(--text-muted); font-size: 11px; pointer-events: none; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
 .note { font-size: 14px; color: var(--text-muted); margin: 8px 0 0; }
 .tooltip {
   position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
@@ -203,7 +165,6 @@ svg.chart { width: 100%; height: auto; display: block; font-family: inherit; }
 /* table (like SWE-Sweep): monospace numbers, the score in one accent colour, a small uppercase header on a tinted row,
    thin row dividers; on phones the rank and model columns stay on the left while the table scrolls sideways */
 :root { --score: #c2410c; --rank1: #9a6b00; --rank2: #5f6b78; --rank3: #9c4f22; }
-:root[data-theme-shown="dark"] { --score: #f0a060; --rank1: #e3b341; --rank2: #b8c0cc; --rank3: #d99a6c; }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
 table.lb { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 table.lb th, table.lb td { padding: 12px 12px; text-align: right; white-space: nowrap; }
@@ -220,10 +181,6 @@ table.lb tbody tr:hover, table.lb tbody tr:hover td.rk, table.lb tbody tr:hover 
 table.lb .logo { border: none; background: none; width: 16px; height: 16px; }
 table.lb .logo svg { width: 15px; height: 15px; }
 table.lb .logo b { font-size: 13px; font-weight: 800; }
-/* dark theme: the brand marks (several are black) sit on the white disc the other pages use */
-:root[data-theme-shown="dark"] table.lb .logo { background: #ffffff; width: 20px; height: 20px; }
-:root[data-theme-shown="dark"] table.lb .logo svg { width: 13px; height: 13px; }
-:root[data-theme-shown="dark"] table.lb .logo b { font-size: 11px; }
 /* rank: its own column (by the score shown, ties share a rank), the top three in gold / silver / bronze */
 table.lb th.rk, table.lb td.rk { width: 44px; min-width: 44px; max-width: 44px; box-sizing: border-box; padding-left: 6px; padding-right: 6px; text-align: center; }
 table.lb td.rk { font-family: var(--mono); font-size: 13px; color: var(--text-muted); }
@@ -300,13 +257,6 @@ table.prov { border-collapse: collapse; font-size: 12px; white-space: nowrap; }
 table.prov th, table.prov td { padding: 3px 10px 3px 0; text-align: left; border-bottom: 1px solid var(--border); font-weight: normal; }
 table.prov th { color: var(--text-secondary); font-weight: 600; }
 table.prov tr.sel td { font-weight: 600; }
-
-/* theme toggle (top right): icon only; shows the current theme, a click switches to the other */
-.theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: 4px;
-  border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; padding: 0; }
-.theme-toggle:hover { color: var(--text-primary); background: var(--surface-2); }
-.theme-toggle svg { width: 17px; height: 17px; display: none; }
-:root[data-theme-shown="light"] .theme-toggle .ic-light, :root[data-theme-shown="dark"] .theme-toggle .ic-dark { display: block; }
 
 /* phones: the chart is redrawn in a portrait layout (body.narrow); axis text is in viewBox units */
 .narrow .axis text { font-size: 15px; }
@@ -433,14 +383,13 @@ p.back a:hover { color: var(--text-primary); }
 @media (max-width: 640px) { .cl-items li { grid-template-columns: 1fr; gap: 3px; } .cl-tag { justify-self: start; } }
 
 .canary-foot { font-size: 11px; color: var(--text-secondary); margin-top: 6px; letter-spacing: .01em; }
-/* phones: the header's links and theme toggle fit the width */
+/* phones: the header's links fit the width */
 @media (max-width: 520px) {
   nav.links { gap: 0; }
   nav.links a { padding: 6px 5px; font-size: 13px; }
   header.site .brand { font-size: 13px; }
   header.site .org, header.site .divider { display: none; }  /* the LLM-jp logo: in the footer */
   header.site .wrap { padding: 0 14px; }
-  .theme-toggle { margin-left: 2px; }
 }
 
 /* alignment: the first selector of a control row starts at the column's left edge (its pill padding hangs outside) */
@@ -464,8 +413,6 @@ svg .faded { opacity: 0.12; transition: opacity .15s; }
 .card-tag { font-size: 12px; color: var(--text-muted); white-space: nowrap; margin-left: 6px; }
 .card-tag.rok { color: #1a7f37; }
 .card-tag.rwarn { color: #9a6700; }
-[data-theme-shown="dark"] .card-tag.rok { color: #3fb950; }
-[data-theme-shown="dark"] .card-tag.rwarn { color: #d29922; }
 .parity-wrap { overflow-x: auto; margin-top: 8px; }
 table.parity-m { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 table.parity-m th, table.parity-m td { padding: 6px 6px; border-bottom: 1px solid var(--border); text-align: center; vertical-align: top; }
@@ -482,8 +429,6 @@ table.parity-m td.warn { background: rgba(191, 135, 0, 0.10); }
 table.parity-m td.warn b i { color: #9a6700; }
 table.parity-m td.na b { color: var(--text-muted); font-weight: 400; }
 table.parity-m sup a { font-size: 10px; margin-left: 1px; }
-[data-theme-shown="dark"] table.parity-m td.ok b i { color: #3fb950; }
-[data-theme-shown="dark"] table.parity-m td.warn b i { color: #d29922; }
 .parity-notes { margin: 14px 0 0; padding-left: 20px; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
 .parity-notes li { margin: 4px 0; }
 .parity-notes li:target { background: rgba(191, 135, 0, 0.10); }
@@ -530,7 +475,7 @@ table.parity-m sup a { font-size: 10px; margin-left: 1px; }
 header.site { transition: transform .2s ease; }
 header.site.hdr-hidden { transform: translateY(-100%); }
 @media (prefers-reduced-motion: reduce) { header.site { transition: none; } }
-/* phones: the links and the theme toggle move into a menu opened by the ☰ button (as on Epoch AI's site) */
+/* phones: the links move into a menu opened by the ☰ button (as on Epoch AI's site) */
 .menu-btn { display: none; border: 0; background: transparent; color: var(--text-primary); padding: 6px; margin-right: -6px; border-radius: 8px; cursor: pointer; }
 .menu-btn svg { width: 22px; height: 22px; display: block; }
 .menu-btn .ic-close { display: none; }
@@ -544,7 +489,6 @@ header.site.hdr-hidden { transform: translateY(-100%); }
     background: var(--bg); border-bottom: 1px solid var(--border); box-shadow: 0 10px 24px rgba(0,0,0,.08); padding: 6px 14px 10px; }
   header.site.menu-open nav.links a { font-size: 16px; padding: 12px 6px; border-radius: 8px; border-bottom: 1px solid var(--border); }
   header.site.menu-open nav.links a[aria-current="page"]::after { left: 6px; right: auto; width: var(--uw, 32px); bottom: 6px; }  /* --uw: the text width (theme.js) */
-  header.site.menu-open .theme-toggle { align-self: flex-start; margin: 8px 0 0; }
   header.site .brand { font-size: 15px; }
 }
 
@@ -599,12 +543,6 @@ section#docs { padding-top: 0; }
 .hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-literal { color: #b03a6c; }
 .hljs-number, .hljs-variable, .hljs-template-variable, .hljs-attr, .hljs-attribute { color: #2f5fa8; }
 .hljs-title, .hljs-section, .hljs-name, .hljs-meta { color: #7a4fc0; }
-[data-theme="dark"] .hljs-string { color: #8fe6c6; } [data-theme="dark"] .hljs-keyword, [data-theme="dark"] .hljs-built_in, [data-theme="dark"] .hljs-literal { color: #f3a3c4; }
-[data-theme="dark"] .hljs-number, [data-theme="dark"] .hljs-variable, [data-theme="dark"] .hljs-attr { color: #a9c6f2; } [data-theme="dark"] .hljs-title, [data-theme="dark"] .hljs-meta { color: #c0b5f7; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .hljs-string { color: #8fe6c6; } :root:not([data-theme="light"]) .hljs-keyword, :root:not([data-theme="light"]) .hljs-built_in { color: #f3a3c4; }
-  :root:not([data-theme="light"]) .hljs-number, :root:not([data-theme="light"]) .hljs-attr, :root:not([data-theme="light"]) .hljs-variable { color: #a9c6f2; } :root:not([data-theme="light"]) .hljs-title, :root:not([data-theme="light"]) .hljs-meta { color: #c0b5f7; }
-}
 .docs-table { overflow-x: auto; margin: 14px 0 22px; border: 1px solid var(--border); border-radius: 12px; }
 .docs-body table { border-collapse: collapse; width: 100%; font-size: 14px; }
 .docs-body th, .docs-body td { border-bottom: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
@@ -703,8 +641,52 @@ table.ar td.ar-na { color: var(--text-muted); }
 table.ar td .v { display: inline-block; min-width: 3.4em; padding: 2px 6px; border-radius: 3px; }
 table.ar td.ar-best .v { background: rgba(255, 206, 82, 0.75); color: #282828; font-weight: 600; }
 table.ar td.ar-second .v { background: rgba(255, 206, 82, 0.28); color: var(--text-primary); }
-[data-theme="dark"] table.ar td.ar-second .v { background: rgba(255, 206, 82, 0.2); }
 table.ar sup.subset { color: inherit; }
 table.ar th.ar-task a { color: inherit; text-decoration: none; }
 table.ar th.ar-task a:hover { text-decoration: underline; }
 
+
+/* ranking (bars) above the leaderboard chart: drawn at its pixel width, so sizes here are pixels; narrow screens
+   scroll the chart sideways (the title, legend and buttons stay in view) */
+/* a chart card (ranking, cost vs score, Trends): title and mark, grey subtitle and caption, legends above the plot,
+   notes under it; "Download graph" draws the same parts (share.js, data-x) */
+.chart-card { padding-top: 18px; }
+.rank-card { margin-bottom: 16px; }
+.cc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cc-title { font-size: 24px; font-weight: 650; letter-spacing: -0.01em; color: var(--text-primary); line-height: 1.25; }
+.cc-mark { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-top: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.cc-mark img { width: 16px; height: 16px; border-radius: 4px; }
+.cc-sub { font-size: 15px; color: var(--text-muted); margin-top: 6px; max-width: 820px; line-height: 1.45; }
+.cc-cap { font-size: 13px; color: var(--text-muted); margin-top: 4px; line-height: 1.45; }
+.cc-sub:empty, .cc-cap:empty, .cc-notes:empty, .cc-legend:empty { display: none; }
+.cc-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 8px; font-size: 13px; color: var(--text-secondary); }
+.cc-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.cc-legend + .cc-legend { margin-top: 2px; }
+.cc-notes { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
+.org-legend .org-btn { padding: 2px 8px 2px 2px; margin-left: -2px; }
+.org-btn .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.org-btn.dim { opacity: .45; }
+.tooltip .tt-name { display: flex; align-items: center; gap: 6px; }
+.tooltip .tt-name .logo { width: 18px; height: 18px; }
+#chart .mlabel { fill: var(--text-muted); }
+#chart .mlabel .eff { font-family: var(--mono); font-weight: 400; font-size: 0.92em; }
+.leader { pointer-events: none; }
+@media (max-width: 760px) { .cc-title { font-size: 20px; } .cc-sub { font-size: 14px; } .cc-mark { font-size: 11px; } }
+.rank-scroll-wrap { position: relative; margin-top: 10px; }
+.rank-scroll { position: relative; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.rank-scroll svg.chart { width: auto; max-width: none; }
+.rank-scroll-wrap::before, .rank-scroll-wrap::after { content: ""; position: absolute; top: 0; bottom: 0; width: 28px; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 1; }
+.rank-scroll-wrap::before { left: 0; background: linear-gradient(to right, var(--surface-1), transparent); }
+.rank-scroll-wrap::after { right: 0; background: linear-gradient(to left, var(--surface-1), transparent); }
+.rank-scroll-wrap.more-left::before, .rank-scroll-wrap.more-right::after { opacity: 1; }
+#rank .rank-grid { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 2 4; }
+#rank .rank-name { fill: var(--text-secondary); font-size: 12px; font-weight: 500; }
+#rank .rank-val { fill: var(--text-primary); font-weight: 650; font-variant-numeric: tabular-nums; }
+#rank .rank-row { cursor: pointer; outline: none; }
+#rank .rank-hit { fill: transparent; stroke: none; }
+#rank .rank-row:hover .rank-hit { fill: var(--surface-2); }
+#rank .rank-row:focus-visible .rank-hit { fill: var(--surface-2); stroke: var(--text-secondary); stroke-width: 1.5; }
+.rank-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; }
+.rank-more { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); font: inherit; font-size: 13.5px; padding: 4px 12px; border-radius: 8px; cursor: pointer; }
+.rank-more:hover { background: var(--surface-2); border-color: var(--text-muted); }
+.chart-card .tr-chart { border: 0; border-radius: 0; background: none; }  /* Trends: the card is the frame */

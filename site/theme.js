@@ -1,24 +1,5 @@
-// Theme toggle (every page): each click shows the other theme; when that equals the system setting the page follows
-// the system again. The saved theme is applied before first paint by an inline script in each page's <head>.
-(function () {
-  const btn = document.getElementById("theme-toggle");
-  if (!btn) return;
-  const sys = () => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  function show() {
-    const root = document.documentElement, shown = root.dataset.theme || sys();
-    root.dataset.themeShown = shown;
-    const label = `Theme: ${shown}${root.dataset.theme ? "" : " (system)"} (click for ${shown === "dark" ? "light" : "dark"})`;
-    btn.title = label; btn.setAttribute("aria-label", label);
-  }
-  btn.addEventListener("click", () => {
-    const root = document.documentElement, next = (root.dataset.theme || sys()) === "dark" ? "light" : "dark";
-    if (next === sys()) delete root.dataset.theme; else root.dataset.theme = next;
-    try { root.dataset.theme ? localStorage.setItem("theme", root.dataset.theme) : localStorage.removeItem("theme"); } catch (e) {}
-    show();
-  });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", show);
-  show();
-})();
+// Header scripts (every page). The site is light only: a theme saved by the removed dark-mode toggle is dropped.
+try { localStorage.removeItem("theme"); } catch (e) {}
 // Phones: the sticky header slides away while scrolling down and comes back on scrolling up (and near the top), so
 // it does not cover the page; a keyboard focus inside it brings it back.
 (function () {
@@ -41,7 +22,7 @@
   h.addEventListener("focusin", () => h.classList.remove("hdr-hidden"));
   narrow.addEventListener("change", () => h.classList.remove("hdr-hidden"));
 })();
-// Phones: the ☰ button opens the links (and the theme toggle) in a panel under the header; a link, a tap outside or
+// Phones: the ☰ button opens the links in a panel under the header; a link, a tap outside or
 // Escape closes it.
 (function () {
   const h = document.querySelector("header.site"), btn = document.getElementById("menu-btn");
