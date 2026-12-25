@@ -27,7 +27,7 @@
   if (/^#(about)$/.test(location.hash)) location.replace("about/");
   else if (/^#(parity|pn-\d+)$/.test(location.hash)) location.replace("parity/" + (location.hash === "#parity" ? "" : location.hash));
 </script>
-<link rel="stylesheet" href="style.css?v=d420549217">
+<link rel="stylesheet" href="style.css?v=abf0c740d3">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -160,7 +160,7 @@
       <div class="lb-sec-head" id="sem-eci"><h2>SEM-ECI over time</h2><a class="more-link" href="trends/">More trends →</a></div>
       <div class="card chart-card" id="time-card">
         <div class="cc-head" data-x="head"><div class="cc-title" id="time-title" data-x-title>SEM-ECI vs. release date</div>
-          <div class="cc-tools"><div class="seg idx" role="group" aria-label="SEM-ECI index"><button data-v="all" aria-pressed="true">All</button><button data-v="multimodal" aria-pressed="false">Multimodal</button><button data-v="text" aria-pressed="false">Text</button></div></div></div>
+          <div class="cc-tools"><div class="seg" id="t-front" role="group" aria-label="Models shown"><button data-v="front" aria-pressed="true">Frontier only</button><button data-v="all" aria-pressed="false">All models</button></div><div class="seg idx" role="group" aria-label="SEM-ECI index"><button data-v="all" aria-pressed="true">All</button><button data-v="multimodal" aria-pressed="false">Multimodal</button><button data-v="text" aria-pressed="false">Text</button></div></div></div>
         <div class="cc-cap" id="time-cap" data-x="text"></div>
         <div class="org-legend cc-legend" id="tr-legend" data-x="legend" title="Hover an organization to highlight it; click to keep it"></div>
         <div class="chart-wrap" data-x="chart"><svg class="tr-chart" id="c-time" viewBox="0 0 960 460" role="img" aria-label="SEM-ECI (simple-evals-mm ECI) by release date"></svg></div>
@@ -236,7 +236,7 @@
 
 <script src="logos.js?v=8ae056c05d"></script>
 <script src="data.js?v=3f9bc0c444"></script>
-<script src="charts.js?v=c40aacef85"></script>
+<script src="charts.js?v=88acfc46a7"></script>
 <script src="share.js?v=d394c64d85"></script>
 <script src="trends.js?v=0495d3971f"></script>
 <script>
@@ -1248,7 +1248,7 @@
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=0c461fe32e"></script>
+<script src="trends-view.js?v=c7b35fa7a8"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {

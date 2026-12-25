@@ -126,6 +126,10 @@
   const CHEV = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-left:2px" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
   // opts.latest: models with `superseded_by` (an older version of another row) are left out of the default selection
   // (`latestCfgs`), the "Latest" preset and the type / size presets; "All" and a tick still show them
+  // size bands of open-weight models by total parameters (data.js params_b, from the spec's params): the Configs presets
+  // and the Trends page's "by size" chart; a proprietary model has no band (its size is not published)
+  const BANDS = [["s", "\u2264 10B", "at most 10B"], ["m", "10\u201340B", "more than 10B and at most 40B"], ["l", "> 40B", "more than 40B"]];
+  const band = m => m.type === "proprietary" || m.params_b == null ? null : m.params_b <= 10 ? "s" : m.params_b <= 40 ? "m" : "l";
   function cfgFilter(wraps, models, sel, onChange, opts = {}) {
     const older = m => !!(opts.latest && m.superseded_by);
     const cfgs = m => levels(m).slice().reverse().map(([c, l]) => [c, l.label]);  // the highest first
@@ -151,7 +155,8 @@
       w.innerHTML = `<button class="filter-btn" aria-expanded="false">Configs ${CHEV}</button><div class="panel" hidden><div class="presets">`
         + (opts.latest ? `<button data-preset="latest" title="Every model except older versions of a model shown">Latest</button>` : "")
         + `<button data-preset="all">All</button><button data-preset="proprietary">Proprietary</button><button data-preset="open">Open-weight</button>`
-        + `<button data-preset="small" title="Open-weight models with at most 100B total parameters">&le; 100B</button><button data-preset="none">None</button>`
+        + BANDS.map(([k, lab, tip]) => `<button data-preset="band:${k}" title="Open-weight models with ${tip} total parameters">${lab}</button>`).join("")
+        + `<button data-preset="none">None</button>`
         + `</div>${opts.latest && models.some(older) ? `<p class="panel-note">Older versions hidden by default; tick one to show it.</p>` : ""}<div class="model-list">${list}</div></div>`;
       const done = () => { render(); onChange(w); };
       w.querySelector(".model-list").addEventListener("change", e => {
@@ -168,7 +173,7 @@
       });
       w.querySelector(".presets").addEventListener("click", e => {
         const pr = e.target.dataset.preset; if (!pr) return;
-        const keep = m => pr === "all" || (!older(m) && (pr === "latest" || m.type === pr || (pr === "small" && m.params_b != null && m.params_b <= 100)));
+        const keep = m => pr === "all" || (!older(m) && (pr === "latest" || m.type === pr || (pr.startsWith("band:") && band(m) === pr.slice(5))));
         sel.clear(); models.filter(keep).forEach(m => cfgs(m).forEach(([c]) => sel.add(m.key + ":" + c)));
         done();
       });
@@ -241,5 +246,5 @@
       : key === "text" ? `the questions without images of ${n} benchmarks` : `the ${n} default benchmarks`;
     return `<a href="${docs}">SEM-ECI</a> is an item response theory estimate of general capability across ${across} (GPT-6 Astra (max) = 150, Qwen3.5-9B = 100)` + (best ? " · Highest-scoring effort level shown" : "");
   }
-  window.CHARTS = { eciSub, ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
+  window.CHARTS = { BANDS, band, eciSub, ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
 })();
