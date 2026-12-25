@@ -50,8 +50,9 @@
   // attrs (also on the leader line), lead (false: no far spot)}; `box`: {x0, x1, y0, y1} the labels stay inside;
   // `dots`: every point ({x, y, r}; no label covers one); `max`: at most this many labels. Returns the count placed
   const DIRS = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [1, 1], [-1, -1], [-1, 1]];
-  function labels(parent, items, { box, dots = items, gap = 5, far = 40, max = Infinity, fs = 12 } = {}) {
-    const taken = dots.map(d => ({ x0: d.x - d.r - 1, x1: d.x + d.r + 1, y0: d.y - d.r - 1, y1: d.y + d.r + 1 }));
+  // `avoid`: more boxes ({x0, x1, y0, y1}) no label may cover (e.g. a line's own label)
+  function labels(parent, items, { box, dots = items, gap = 5, far = 40, max = Infinity, fs = 12, avoid = [] } = {}) {
+    const taken = [...dots.map(d => ({ x0: d.x - d.r - 1, x1: d.x + d.r + 1, y0: d.y - d.r - 1, y1: d.y + d.r + 1 })), ...avoid];
     const hit = b => taken.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
     const fits = b => b.x0 >= box.x0 && b.x1 <= box.x1 && b.y0 >= box.y0 && b.y1 <= box.y1;
     const steps = [0, 8, 16, 26, far].filter(d => d <= far);
@@ -180,7 +181,21 @@
     im.setAttribute("x", xr - t.getComputedTextLength() - 5 - s); im.setAttribute("y", y - s + 3); g.appendChild(im);
     return g;
   }
+  // the frontier of a set of points: the points that beat every point before them, in the order of `xOf` (lowest
+  // first; on a tie, the higher `yOf` first). With x = cost it is the Pareto frontier (no other point has a score at
+  // least as high for at most the cost); with x = release date, the running best (each point that set a new record).
+  // Returns the frontier points, lowest x first
+  function frontier(items, xOf, yOf) {
+    const out = []; let best = -Infinity;
+    for (const it of items.slice().sort((a, b) => xOf(a) - xOf(b) || yOf(b) - yOf(a)))
+      if (yOf(it) > best) { out.push(it); best = yOf(it); }
+    return out;
+  }
+  // the step line through frontier points given in screen coordinates ([{x, y}], lowest x first): flat to the next
+  // point's x, then up to it; flat from the last point to `xEnd`
+  const stepPath = (fp, xEnd) => fp.map((p, i) => i ? `H${p.x.toFixed(1)}V${p.y.toFixed(1)}` : `M${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("")
+    + (fp.length && xEnd != null ? `H${xEnd.toFixed(1)}` : "");
   // the organizations of a list of items ({dev, logo} or {m: {dev, logo}}), first appearance first
   const orgsOf = items => { const out = []; for (const it of items) { const o = it.m || it; if (!out.some(x => x.dev === o.dev)) out.push({ dev: o.dev, logo: o.logo }); } return out; };
-  window.CHARTS = { ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, mark };
+  window.CHARTS = { ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, mark, frontier, stepPath };
 })();

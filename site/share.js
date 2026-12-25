@@ -146,16 +146,17 @@
         let x = pad; const fs = parseFloat(cs.fontSize) || 13, lh = fs + 12;
         for (const it of part.children) {
           if (it.hidden || it.offsetParent === null) continue;
-          const ics = getComputedStyle(it), label = it.textContent.trim(), w = 16 + 6 + width(label, ics) + 18;
+          const icon = it.querySelector("svg"), iw = icon ? +icon.getAttribute("width") || 16 : 16;  // an icon keeps its width (e.g. a tag)
+          const ics = getComputedStyle(it), label = [...it.childNodes].filter(n => n.nodeName.toLowerCase() !== "svg").map(n => n.textContent).join("").trim(), w = iw + 6 + width(label, ics) + 18;
           if (x > pad && x + w > W - pad) { x = pad; y += lh; }
-          const icon = it.querySelector("svg"), dot = it.querySelector(".dot"), band = it.querySelector(".lg-band"), cy = y + lh / 2;
-          if (icon) { const c = icon.cloneNode(true); c.setAttribute("x", x); c.setAttribute("y", cy - 8); c.setAttribute("width", 16); c.setAttribute("height", 16);
+          const dot = it.querySelector(".dot"), band = it.querySelector(".lg-band"), cy = y + lh / 2;
+          if (icon) { const c = icon.cloneNode(true); c.setAttribute("x", x); c.setAttribute("y", cy - 8); c.setAttribute("width", iw); c.setAttribute("height", 16);
             c.setAttribute("style", `color:${ics.color}`); body.push(c); }
           else if (dot || band) { const e = document.createElementNS(NS, dot ? "circle" : "rect"), bg = getComputedStyle(dot || band).backgroundColor;
             if (dot) { e.setAttribute("cx", x + 8); e.setAttribute("cy", cy); e.setAttribute("r", 5); }
             else { e.setAttribute("x", x + 1); e.setAttribute("y", cy - 7); e.setAttribute("width", 14); e.setAttribute("height", 14); e.setAttribute("rx", 3); }
             e.setAttribute("fill", bg); e.setAttribute("opacity", getComputedStyle(it).opacity); body.push(e); }
-          txt(x + 22, cy + fs * 0.35, label, ics);
+          txt(x + iw + 6, cy + fs * 0.35, label, ics);
           x += w;
         }
         y += lh;

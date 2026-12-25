@@ -692,3 +692,9 @@ table.ar th.ar-task a:hover { text-decoration: underline; }
 .rank-more { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); font: inherit; font-size: 13.5px; padding: 4px 12px; border-radius: 8px; cursor: pointer; }
 .rank-more:hover { background: var(--surface-2); border-color: var(--text-muted); }
 .chart-card .tr-chart { border: 0; border-radius: 0; background: none; }  /* Trends: the card is the frame */
+/* the scatter's Pareto frontier: a step line, named in the chart */
+#chart .pf-line { fill: none; stroke: var(--frontier); stroke-width: 1.6; stroke-linejoin: round; opacity: 0.75; pointer-events: none; }
+#chart .pf-label { fill: var(--text-secondary); font-size: 11.5px; font-weight: 600; font-style: italic; }
+#chart .mlabel.pf { fill: var(--text-secondary); }
+/* the ranking: LLM-jp's names in bold */
+#rank .rank-name.own { fill: var(--text-primary); font-weight: 700; }
