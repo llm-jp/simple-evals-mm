@@ -18,11 +18,13 @@
   // `apply` fades every [data-org] element of `roots()` that is not highlighted and syncs the legends; `onPick`, if
   // set, runs after a click on the legend (e.g. to put the picked organizations in the URL)
   function highlight(roots) {
-    const h = { picked: new Set(), hovered: null, model: null };
+    // picked / hovered: organizations (the legend); model: the model under the pointer; models: the models chosen
+    // in "Highlight models" (they keep their colour, the others fade)
+    const h = { picked: new Set(), hovered: null, model: null, models: new Set() };
     h.apply = () => {
       const on = h.hovered ? new Set([...h.picked, h.hovered]) : h.picked;
       for (const r of roots()) r.querySelectorAll("[data-org]").forEach(e => e.classList.toggle("faded",
-        h.model ? e.dataset.model !== h.model : on.size > 0 && !on.has(e.dataset.org)));
+        h.model ? e.dataset.model !== h.model : on.size > 0 ? !on.has(e.dataset.org) : h.models.size > 0 && !h.models.has(e.dataset.model)));
       document.querySelectorAll(".org-legend .org-btn").forEach(b => {
         b.setAttribute("aria-pressed", String(h.picked.has(b.dataset.org)));
         b.classList.toggle("dim", on.size > 0 && !on.has(b.dataset.org));
@@ -174,6 +176,33 @@
     render();
     return { render, all };
   }
+  // "Highlight models" (the leaderboard, Trends): a checklist of models; the chosen ones (`sel`, a Set of model keys,
+  // changed in place) keep their colour and names on the charts, the others fade. At most HL_MAX; `onChange(wrap)`
+  const HL_MAX = 6;
+  function modelPicker(wraps, models, sel, onChange) {
+    const list = models.map(m => `<label class="mrow hl-row" data-k="${esc(m.key)}"><span class="head"><input type="checkbox">${logoHTML(m)}<span>${esc(m.name)}</span></span></label>`).join("");
+    function render() {
+      for (const w of wraps) {
+        w.querySelectorAll(".hl-row").forEach(r => { const cb = r.querySelector("input"); cb.checked = sel.has(r.dataset.k);
+          cb.disabled = !cb.checked && sel.size >= HL_MAX; });
+        const b = w.querySelector(".filter-btn");
+        b.innerHTML = (sel.size ? `Highlight (${sel.size})` : "Highlight models") + " " + CHEV;
+        b.classList.toggle("on", sel.size > 0);
+      }
+    }
+    for (const w of wraps) {
+      w.innerHTML = `<button class="filter-btn" aria-expanded="false" title="Keep a few models in colour; the others fade">Highlight models ${CHEV}</button><div class="panel" hidden>`
+        + `<div class="presets"><button data-preset="llmjp">LLM-jp</button><button data-preset="none">Clear</button></div>`
+        + `<p class="panel-note">Up to ${HL_MAX} models keep their colour and names on the charts; the others fade.</p><div class="model-list">${list}</div></div>`;
+      const done = () => { render(); onChange(w); };
+      w.querySelector(".model-list").addEventListener("change", e => { const r = e.target.closest(".hl-row"); if (!r) return;
+        e.target.checked ? sel.add(r.dataset.k) : sel.delete(r.dataset.k); done(); });
+      w.querySelector(".presets").addEventListener("click", e => { const pr = e.target.dataset.preset; if (!pr) return;
+        sel.clear(); if (pr === "llmjp") models.filter(m => m.logo === "llmjp").slice(0, HL_MAX).forEach(m => sel.add(m.key)); done(); });
+    }
+    render();
+    return { render };
+  }
   // the site's mark (logo + "simple-evals-mm · CC BY 4.0") inside a chart, its right end at (xr, y): part of the
   // chart, so the card's title has the whole width and a downloaded image carries the mark
   function mark(parent, xr, y, href) {
@@ -203,5 +232,5 @@
   const orgsOf = items => { const out = []; for (const it of items) { const o = it.m || it; if (!out.some(x => x.dev === o.dev)) out.push({ dev: o.dev, logo: o.logo }); } return out; };
   // the default Configs selection with opts.latest: every effort level of every model without `superseded_by`
   const latestCfgs = models => models.filter(m => !m.superseded_by).flatMap(m => levels(m).map(([c]) => m.key + ":" + c));
-  window.CHARTS = { ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, mark, frontier, stepPath };
+  window.CHARTS = { ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
 })();

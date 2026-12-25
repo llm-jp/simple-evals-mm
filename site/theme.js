@@ -38,3 +38,16 @@ try { localStorage.removeItem("theme"); } catch (e) {}
   document.addEventListener("keydown", e => { if (e.key === "Escape" && h.classList.contains("menu-open")) { set(false); btn.focus(); } });
   matchMedia("(max-width: 860px)").addEventListener("change", () => set(false));
 })();
+// The page's table of contents (.toc: a sidebar on wide screens, a row of section links on narrow ones): the section
+// in view is marked (aria-current)
+(function () {
+  const links = [...document.querySelectorAll(".toc a[data-sec]")], secs = links.map(a => document.getElementById(a.dataset.sec)).filter(Boolean);
+  if (!secs.length) return;
+  let raf = 0;
+  const mark = () => { raf = 0; const y = 56 + 60 + 24 + (matchMedia("(max-width: 1199px)").matches ? 44 : 0); let cur = secs[0];
+    for (const s of secs) if (s.getBoundingClientRect().top <= y + 8) cur = s;
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1];
+    links.forEach(a => a.dataset.sec === cur.id ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current")); };
+  addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
+  addEventListener("load", mark); mark();
+})();
