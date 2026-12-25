@@ -7,6 +7,11 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site: the Leaderboard has a "SEM-ECI over time" card after Cost & tokens: the Trends page's time chart
+  (proprietary and open-weight running bests, the gap now, All / Multimodal / Text as `idx=`) with a link to the
+  Trends page, which keeps every chart. It follows Best / All, Configs and Highlight models, and shows older versions
+  too. "SEM-ECI" is a choice of the score menu: the ranking, the scatter (against the cost and output tokens of
+  Overall's benchmarks) and the table on the SEM-ECI scale, with the 90% interval in the tooltip.
 - Site: Docs and About in the new design. Docs has the other pages' edges, a left nav and a right table of contents,
   and styled code boxes, tables and callouts. About is a short page with four points and links (the resume diagram
   is removed). The Trends method is a short summary; the full method moved to

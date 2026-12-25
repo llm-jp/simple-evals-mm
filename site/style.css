@@ -981,3 +981,72 @@ td.ar-long { background: repeating-linear-gradient(135deg, transparent 0 6px, rg
 svg text.too-long { fill: var(--text-muted); font-style: italic; font-weight: 500; }
 sup.ovf { color: var(--text-muted); cursor: help; margin-left: 1px; }
 .tt-note { margin-top: 6px; font-size: 12px; color: var(--text-secondary); max-width: 260px; }
+
+/* SEM-ECI charts: the Trends page and the Leaderboard's SEM-ECI card (moved from trends/index.html) */
+.tr-sec { margin: 34px 0 0; }
+.tr-sec h3 { margin: 0 0 4px; font-size: 20px; }
+.tr-sec .intro { margin-bottom: 10px; }
+.tr-chart { width: 100%; height: auto; display: block; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; }
+.tr-chart text { font-size: 12px; fill: var(--text-secondary); }
+.tr-chart .lbl { fill: var(--text-muted); font-size: 12px; font-weight: 600; }
+/* names over grid lines: a halo in the chart's background */
+.tr-chart .lbl { paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
+.tr-chart .lbl .eff { fill: var(--text-muted); font-family: var(--mono); font-weight: 400; font-size: 11px; }
+.tr-chart .grid { stroke: var(--border); }
+/* SEM-ECI over time: the running best of proprietary (solid) and open-weight (dashed) models, the gap at the right end */
+.tr-chart .fr-line { fill: none; stroke: var(--frontier); stroke-width: 1.8; stroke-linejoin: round; opacity: .8; pointer-events: none; }
+.tr-chart .fr-line.fr-open { stroke-dasharray: 6 4; }
+.tr-chart .gap-brk { fill: none; stroke: var(--text-secondary); stroke-width: 1.2; }
+.tr-chart text.gap-val { fill: var(--text-primary); font-weight: 700; font-size: 12.5px; }
+.tr-chart text.fr-name { fill: var(--text-secondary); font-size: 12px; font-weight: 600; font-style: italic; paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
+.tr-chart text.gap-head { fill: var(--text-primary); font-size: 13.5px; font-weight: 700; }
+.tr-chart text.gap-sub { fill: var(--text-secondary); font-size: 12px; }
+.tr-legend-h { font-size: 12px; color: var(--text-muted); font-family: var(--mono); margin: 10px 0 0; }
+.tr-legend { display: flex; gap: 2px 10px; font-size: 13px; color: var(--text-secondary); margin: 8px 0 0; flex-wrap: wrap; }
+.tr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.org-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; padding: 3px 8px 3px 4px; border-radius: 999px; cursor: pointer; }
+.org-btn:hover { background: var(--surface-2); }
+.org-btn[aria-pressed="true"] { border-color: var(--text-secondary); color: var(--text-primary); }
+.tr-chart .faded { opacity: 0.12; transition: opacity .15s; }
+.tr-chart .bfade { opacity: 0.12; transition: opacity .15s; }
+.tr-chart .bhit { cursor: default; }
+.tr-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.method { color: var(--text-secondary); font-size: 16px; line-height: 1.6; }
+.method code { font-size: 13px; background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+.method .eq { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-primary); background: var(--code-bg); border-radius: 8px; padding: 10px 14px; margin: 8px 0; display: block; font-size: 14px; }
+.eqi { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg); border-radius: 6px; padding: 1px 6px; color: var(--text-primary); }
+table.bt { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 6px; }
+table.bt th, table.bt td { padding: 6px 10px; text-align: right; border-top: 1px solid var(--border); white-space: nowrap; }
+table.bt th { background: var(--surface-2); color: var(--text-secondary); font-size: 13px; }
+table.bt td.l, table.bt th.l { text-align: left; }
+.t-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 10px; }
+.seg.idx button { white-space: nowrap; }
+.t-ctl .scope, .b-ctl .scope { color: var(--text-muted); font-size: 13px; }
+.b-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; }
+.b-ctl #b-eff { margin-left: 0; }
+/* the Configs filter (charts.js) at the right of each section's controls */
+.t-ctl .filter-wrap, .b-ctl .filter-wrap[data-filter="cfg"] { margin-left: auto; }
+.t-ctl .filter-wrap .panel, .b-ctl .filter-wrap[data-filter="cfg"] .panel { left: auto; right: 0; }
+.b-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.b-row:hover { background: var(--surface-2); }
+.b-row .sw { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--border); flex: none; }
+.b-row .d { margin-left: auto; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.fit-details { margin-top: 12px; }
+.fit-details summary { cursor: pointer; color: var(--text-secondary); font-size: 14px; }
+.fit-details[open] summary { margin-bottom: 6px; }
+table.bt.compact th, table.bt.compact td { padding: 4px 10px; font-size: 13px; }
+table.bt tr.brow { cursor: pointer; } table.bt tr.brow:hover { background: var(--surface-2); }
+table.bt .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; border: 1px solid var(--border); }
+math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; font-size: 1.08em; color: var(--text-primary); }
+.eqb { margin: 14px 0; overflow-x: auto; overflow-y: hidden; } .eqb math { font-size: 1.25em; }
+@media (max-width: 600px) { .tr-legend .org-btn { padding: 2px 4px; font-size: 12.5px; } .tr-legend .org-btn svg { width: 15px; height: 15px; } }
+.b-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12.5px; color: var(--text-secondary); margin: 6px 0 0; }
+.b-legend:empty { display: none; }
+.b-legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: 3px; }
+.b-ctl .filter-btn, .b-ctl .seg button { white-space: nowrap; }
+
+/* the Leaderboard's SEM-ECI card: a section heading with a link to the Trends page */
+.lb-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); margin: var(--s6) 0 var(--s2); scroll-margin-top: calc(var(--hdr-h) + var(--gbar-h) + var(--s2)); }
+.lb-sec-head h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--fs-h2); }
+.more-link { font-weight: 600; font-size: 15px; white-space: nowrap; }
+.cc-more { margin: var(--s1) 0 0; font-size: 13px; color: var(--text-muted); }

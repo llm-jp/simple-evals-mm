@@ -232,5 +232,14 @@
   const orgsOf = items => { const out = []; for (const it of items) { const o = it.m || it; if (!out.some(x => x.dev === o.dev)) out.push({ dev: o.dev, logo: o.logo }); } return out; };
   // the default Configs selection with opts.latest: every effort level of every model without `superseded_by`
   const latestCfgs = models => models.filter(m => !m.superseded_by).flatMap(m => levels(m).map(([c]) => m.key + ":" + c));
-  window.CHARTS = { ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
+  // the one-line description of SEM-ECI under a chart's title (time chart, Trends, the Ranking card on SEM-ECI), as
+  // Artificial Analysis' "Progress Index ... is an item response theory estimate of general capability across ...":
+  // `ix` an index of trends.js, `key` all / multimodal / text, `docs` the URL of the method, `best` the effort clause
+  function eciSub(ix, key, docs, best = true) {
+    const n = (ix.benchmarks || []).length;
+    const across = key === "multimodal" ? `the questions with images of ${n} benchmarks`
+      : key === "text" ? `the questions without images of ${n} benchmarks` : `the ${n} default benchmarks`;
+    return `<a href="${docs}">SEM-ECI</a> is an item response theory estimate of general capability across ${across} (GPT-6 Astra (max) = 150, Qwen3.5-9B = 100)` + (best ? " · Highest-scoring effort level shown" : "");
+  }
+  window.CHARTS = { eciSub, ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
 })();
