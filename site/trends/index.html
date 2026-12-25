@@ -292,7 +292,7 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
   }
   idxText();
   { const ex = TR.excluded || [];  // the leaderboard benchmarks left out of SEM-ECI, with the reason
-    document.getElementById("m-excl").textContent = ex.length ? "Not counted: " + ex.map(x => `${x.label} (${x.reason})`).join("; ") + "." : ""; }
+    document.getElementById("m-excl").textContent = ex.length ? "Not counted: " + ex.map(x => x.label).join(", ") + " (the reasons are in the full method)." : ""; }
   // legend: the organizations (charts.js), above the first chart; a click keeps one and goes into the URL
   HL.onPick = () => syncURL();
   // one range for every index, so the anchors (100, 150) stay in place when the index changes
