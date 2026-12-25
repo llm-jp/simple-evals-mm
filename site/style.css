@@ -827,3 +827,7 @@ footer.site-foot .canary-foot { margin-top: var(--s1); color: var(--text-muted);
   .page-meta { gap: var(--s-1) var(--s2); }
   .page-meta > span + span::before, .page-meta > .changelog-btn::before { content: none; }
 }
+
+/* Configs: older versions (superseded_by) */
+.panel .panel-note { margin: 0 0 8px; font-size: 12px; color: var(--text-muted); }
+.mrow .head .older { font-size: 11px; color: var(--text-muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; white-space: nowrap; }

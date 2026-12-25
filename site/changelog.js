@@ -13,7 +13,7 @@ const CHANGELOG = [
     date: "2026-12-13",
     items: [
       { category: "Benchmarks", text: "JDocQA, JGraphQA and MMMU removed from the leaderboard; Overall now averages 24 benchmarks." },
-      { category: "Models", text: "LLM-jp-4.1-VL 9B SFT at low, medium and high (SEM-ECI from high only), and LLM-jp-4.1 8B and 33B thinking at high." },
+      { category: "Models", text: "LLM-jp-4.1 8B and 33B thinking at high." },
       { category: "Reporting", text: "A model row can show more than two settings." },
     ],
   },
