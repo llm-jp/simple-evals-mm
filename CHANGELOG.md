@@ -7,6 +7,13 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site: Docs and About in the new design. Docs has the other pages' edges, a left nav and a right table of contents,
+  and styled code boxes, tables and callouts. About is a short page with four points and links (the resume diagram
+  is removed). The Trends method is a short summary; the full method moved to
+  [SEM-ECI and Overall](docs/results/sem-eci.md#method).
+- Site: a cell where every question is longer than the model's context reads "too long" (not 0) in the table, All
+  results and the bar charts, and a cell where some are has a ‡ mark with the share. Scores, Overall and SEM-ECI do
+  not change: such questions are scored 0 (the SEM-ECI docs said "missing", which no benchmark used).
 - Leaderboard: the default benchmark set of Overall and SEM-ECI is the 35 benchmarks of the LLM-jp-4.1-VL-9B model
   card except StrongREJECT (24 before). The 11 newer benchmarks (MuirBench, SimpleVQA, WorldVQA, MDPBench, GDP.pdf,
   Global-MMLU-Lite, SciCode-Verified, MultiChallenge, Apex 2025, ArXivMath, AA-Omniscience) now count. AA-LCR and
