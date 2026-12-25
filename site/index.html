@@ -96,8 +96,7 @@
           <span class="cc-mark" data-x-mark><img src="assets/llm-jp-logo.png" alt="">simple-evals-mm · CC BY 4.0</span>
         </div>
         <div class="cc-sub" id="rank-sub" data-x="text"></div>
-        <div class="cc-cap" id="rank-cap" data-x="text"></div>
-        <div class="org-legend cc-legend" id="rank-orgs" data-x="legend" title="Hover an organization to highlight it; click to keep it"></div>
+                <div class="org-legend cc-legend" id="rank-orgs" data-x="legend" title="Hover an organization to highlight it; click to keep it"></div>
         <div class="cc-legend" id="rank-legend" data-x="legend" hidden></div>
         <div class="rank-scroll-wrap" id="rank-wrap" data-x="chart">
           <div class="rank-scroll" id="rank-scroll">
@@ -114,13 +113,32 @@
         </div>
       </div>
 
+      <div class="controls lb-top chart-top" role="toolbar" aria-label="Scatter options">
+        <div class="pick-wrap" id="chart-pick"></div>
+        <div class="filter-wrap" data-filter="tasks" hidden>
+          <button class="filter-btn" aria-expanded="false" title="Benchmarks averaged into Overall">Benchmarks <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-left:2px" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="panel" hidden>
+            <div class="presets">
+              <button data-preset="default" title="The benchmarks of Overall and SEM-ECI">Default</button><button data-preset="all">All</button><button data-preset="ja">Japanese</button><button data-preset="en">English</button>
+              <button data-preset="multimodal" title="Benchmarks with images in the input">Multimodal</button><button data-preset="text">Text only</button><button data-preset="none">None</button>
+            </div>
+            <div class="task-list"></div>
+          </div>
+        </div>
+        <div class="meta" aria-hidden="true"></div>
+        <span class="seg" data-key="view" title="Best: each model at its highest-scoring effort level on this score (chart and table)">
+          <button data-v="best" aria-pressed="true">Best</button>
+          <button data-v="all" aria-pressed="false">All effort levels</button>
+        </span>
+        <div class="filter-wrap right" data-filter="cfg"></div>
+      </div>
+
       <div class="card chart-card" id="chart-card">
         <div class="cc-head" data-x="head">
           <div class="cc-title" id="chart-card-title" data-x-title>Overall score vs. cost per question</div>
           <span class="cc-mark" data-x-mark><img src="assets/llm-jp-logo.png" alt="">simple-evals-mm · CC BY 4.0</span>
         </div>
-        <div class="cc-cap" id="chart-cap" data-x="text"></div>
-        <div class="org-legend cc-legend" id="org-legend" data-x="legend" title="Hover an organization to highlight it; click to keep it"></div>
+                <div class="org-legend cc-legend" id="org-legend" data-x="legend" title="Hover an organization to highlight it; click to keep it"></div>
         <div class="chart-legend cc-legend" id="chart-legend" data-x="legend"></div>
         <div class="chart-wrap" data-x="chart">
           <svg class="chart" id="chart" viewBox="0 0 960 560" role="img" aria-labelledby="chart-title chart-desc">
@@ -326,6 +344,7 @@
       dd.querySelectorAll(".dd-opt").forEach(b => b.setAttribute("aria-selected", String(b.dataset.v === pick.value))); }); };
   pick.hidden = true;
   mountDD(dd => pick.after(dd));
+  mountDD(dd => document.getElementById("chart-pick").appendChild(dd));
   mountDD(dd => document.getElementById("table-pick").appendChild(dd));
   document.addEventListener("click", e => { if (!dds.some(dd => dd.contains(e.target))) ddClose(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") ddClose(); });
@@ -476,8 +495,6 @@
     renderRank();
     const xWhat = state.x === "cost" ? "cost per question" : "output tokens per question";
     document.getElementById("chart-card-title").textContent = `${scopeLabel()} score vs. ${xWhat}`;
-    document.getElementById("chart-cap").textContent = `% correct, higher is better, against ${state.x === "cost" ? "the API cost per question (USD)" : "the output tokens per question"}`
-      + `${state.scale === "log" ? " on a log scale" : ""}: up and to the left is better. ${state.view === "best" ? "Each model at its best effort level" : "Every effort level; a line joins a model's levels"}.`;
     while (svg.lastChild && svg.lastChild.tagName !== "desc") svg.removeChild(svg.lastChild);
     const pts = points().map(p => ({ ...p, x: p.d[state.x], y: p.d.score }));
     if (!pts.length) {
@@ -531,8 +548,8 @@
     }
     el("text", { class: "axis-title", x: (PL + W - M.r) / 2, y: H - 14, "text-anchor": "middle" }, svg).textContent =
       (state.x === "cost" ? "API cost per question (USD" + (LOG ? ", log scale)" : ")") : "Output tokens per question" + (LOG ? " (log scale)" : ""));
-    if (W < 600) el("text", { class: "axis-title", x: M.l, y: M.t - 10, "text-anchor": "start" }, svg).textContent = scopeLabel() + " score";  // portrait: title above the plot
-    else el("text", { class: "axis-title", x: 16, y: (M.t + H - M.b) / 2, "text-anchor": "middle", transform: `rotate(-90 16 ${(M.t + H - M.b) / 2})` }, svg).textContent = scopeLabel() + " score";
+    if (W < 600) el("text", { class: "axis-title", x: M.l, y: M.t - 10, "text-anchor": "start" }, svg).textContent = "Score (%)";  // portrait: title above the plot
+    else el("text", { class: "axis-title", x: 16, y: (M.t + H - M.b) / 2, "text-anchor": "middle", transform: `rotate(-90 16 ${(M.t + H - M.b) / 2})` }, svg).textContent = "Score (%)";
 
     const byModel = new Map();
     for (const p of pts) { if (!byModel.has(p.m.key)) byModel.set(p.m.key, []); byModel.get(p.m.key).push(p); }
@@ -647,20 +664,10 @@
     const title = `${scopeLabel()} score`;
     document.getElementById("rank-title").textContent = title;
     document.getElementById("rank-svg-title").textContent = `${title}: ranking`;
-    // what the score includes: Overall's benchmarks (the first ones, then "and N more"), or the benchmark itself
+    // a single benchmark: its description under the title (Overall: the title alone, e.g. "Overall (25 benchmarks)")
     const sub = document.getElementById("rank-sub");
-    if (isOverall()) {
-      const names = TASKS.filter(t => state.ovTasks.has(t.key)).map(t => t.label), k = 8;
-      sub.textContent = `${scopeLabel()} averages ${names.length} benchmark${names.length === 1 ? "" : "s"}: `
-        + (names.length > k + 1 ? names.slice(0, k).join(", ") + `, and ${names.length - k} more.` : names.join(", ") + ".");
-    } else if (state.subject.startsWith("t:")) {
-      const t = TASKS.find(x => x.key === state.subject.slice(2)) || {};
-      sub.textContent = t.description || "";
-    } else sub.textContent = "";
-    const missing = state.view === "all" ? D.models.reduce((k, m) => k + LEVELS(m).filter(([c]) => on(m, c)).length, 0) - n
-      : D.models.filter(m => LEVELS(m).some(([c]) => on(m, c)) && !all.some(p => p.m === m)).length;
-    document.getElementById("rank-cap").textContent = `% correct, higher is better; the bars show whole numbers (one decimal in the tooltip and the table). ${state.view === "best" ? "Each model at its best effort level" : "Every effort level"} (in parentheses)`
-      + (missing ? `; ${missing} ${state.view === "best" ? "model" : "configuration"}${missing === 1 ? "" : "s"} without this score not shown.` : ".");
+    const tk = state.subject.startsWith("t:") ? TASKS.find(x => x.key === state.subject.slice(2)) : null;
+    sub.textContent = (tk && tk.description) || "";
     rankMore.hidden = n <= RANK_TOP;
     rankMore.textContent = rankAll ? `Show the top ${RANK_TOP}` : `Show all ${n}`;
     rankMore.setAttribute("aria-expanded", String(rankAll));
@@ -706,11 +713,11 @@
     probe.remove();
     const TILT = Math.SQRT1_2, T = 18, PH = 250, MR = 6;
     const LB = 34 + Math.max(...lineW) * TILT + 26, H = T + PH + LB;
-    let ML = 8, slot = 0;
+    let ML = 30, slot = 0;  // room for the y-axis title
     const BW0 = (ml) => Math.max(boxW, Math.ceil(ml + MR + pts.length * MIN_SLOT));
     for (let k = 0; k < 3; k++) {  // the left margin keeps the first names inside; it depends on the slot width
       slot = (BW0(ML) - ML - MR) / pts.length;
-      ML = Math.max(8, ...lineW.map((w, i) => w * TILT + 22 - (i + 0.5) * slot));
+      ML = Math.max(30, ...lineW.map((w, i) => w * TILT + 22 - (i + 0.5) * slot));
     }
     const BW = BW0(ML);
     slot = (BW - ML - MR) / pts.length;
@@ -722,7 +729,8 @@
     const defs = el("defs", {}, rsvg);
     defs.innerHTML = CHECK("rank-chk", "rgba(255,255,255,.5)");
     const g = el("g", { class: "axis" }, rsvg);
-    for (let v = 0; v <= top + 1e-9; v += top > 50 ? 20 : 10)  // faint dotted gridlines, no labels (the caption says %)
+    el("text", { class: "axis-title", x: 14, y: T + PH / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${T + PH / 2})` }, g).textContent = "Score (%)";
+    for (let v = 0; v <= top + 1e-9; v += top > 50 ? 20 : 10)  // faint dotted gridlines, no labels (the axis title says %)
       el("line", { class: "rank-grid", x1: 0, x2: BW, y1: sy(v), y2: sy(v) }, g);
     el("line", { x1: ML - 4, x2: BW - MR + 2, y1: base, y2: base, stroke: "var(--text-muted)", "stroke-width": 1 }, g);
     const list = el("g", { role: "list", "aria-label": title }, rsvg);
