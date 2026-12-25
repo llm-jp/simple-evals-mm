@@ -775,6 +775,48 @@ def test_vllm_omni_cli_and_molmo3_server_args():
                          deterministic=False, server_args={}, extra=["--omni"])
 
 
+def test_vllm_mistral_tokenizer_mode(tmp_path, monkeypatch):
+    """vLLM --tokenizer-mode mistral (a Mistral-format snapshot: params.json + tekken.json, no Jinja template):
+    mistral_common renders the prompt, so no --chat-template is passed; tekken.json's sha256 and the mistral_common
+    version stand for the template; --chat-template is refused; the mode stays readable in the recorded argv."""
+    d = tmp_path / "vllm_venv"
+    venv.create(d, with_pip=False, symlinks=True)
+    site = stack.site_packages(str(d))
+    _dist(site, "vllm", "0.36.0", {"vllm/__init__.py": ""})
+    _dist(site, "transformers", "5.27.1", {"transformers/__init__.py": ""})
+    _dist(site, "mistral_common", "1.13.1", {"mistral_common/__init__.py": ""})
+    cache = tmp_path / "hub"
+    base = cache / "models--mistralai--M5"
+    snap = base / "snapshots" / ("c" * 40)
+    snap.mkdir(parents=True)
+    (base / "refs").mkdir()
+    (base / "refs" / "main").write_text("c" * 40)
+    (snap / "params.json").write_text('{"dim": 8}')
+    (snap / "tekken.json").write_text('{"vocab": []}')
+    monkeypatch.setattr(stack, "hf_cache_dir", lambda: str(cache))
+    a = _args("vllm", "mistralai/M5")
+    a.extra = ["--tokenizer-mode", "mistral", "--config-format", "mistral"]
+    m, ctx = serve.build_manifest(a, venv=str(d), run_hardware=_no_gpu)
+    assert "--chat-template" not in ctx["argv"] and ctx["chat_template_text"] is None and not ctx["problems"]
+    assert m["chat_template"] == {"source": "mistral_common (tekken.json; --tokenizer-mode mistral)",
+                                  "sha256": hashlib.sha256(b'{"vocab": []}').hexdigest(),
+                                  "renderer": {"mistral_common": "1.13.1"}}
+    assert set(m["model"]["files"]) == {"params.json", "tekken.json"}
+    assert m["launch"]["argv"][-4:] == ["--tokenizer-mode", "mistral", "--config-format", "mistral"]
+    f = tmp_path / "t.jinja"
+    f.write_text("custom")
+    a2 = _args("vllm", "mistralai/M5", "--chat-template", str(f))
+    a2.extra = ["--tokenizer-mode=mistral"]
+    _, ctx2 = serve.build_manifest(a2, venv=str(d), run_hardware=_no_gpu)
+    assert any("does not use --chat-template" in p for p in ctx2["problems"])
+    assert not serve.mistral_tokenizer_mode("sglang", ["--tokenizer-mode", "mistral"])
+    # without the mode, the snapshot's missing template is refused as before
+    a3 = _args("vllm", "mistralai/M5")
+    _, ctx3 = serve.build_manifest(a3, venv=str(d), run_hardware=_no_gpu)
+    assert any("no chat template in the snapshot" in p for p in ctx3["problems"])
+    assert mf.redact_argv(["--tokenizer", "t", "--hf-token", "s"]) == ["--tokenizer", "t", "--hf-token", "<redacted>"]
+
+
 def test_vllm_omni_record_verified_when_installed(tmp_path):
     """vllm-omni runs inside the vLLM engine: RECORD-verified (and its version recorded) when the venv has it; a plain
     vLLM venv is checked as before."""

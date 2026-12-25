@@ -7,6 +7,13 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Model preset for `mistralai/NemoChonk-Flash-422B-A24B-Preview` (Mistral 5 Flash, served on a vLLM nightly): family
+  `mistral-5`, the card's sampling (temperature 1.0, top_p 1.0, min_p 0.005), `--effort` low / high / max (the request's
+  `reasoning_effort`, default high).
+- `sem serve vllm ... -- --tokenizer-mode mistral`: a Mistral-format snapshot (no Jinja template) is served without
+  `--chat-template`; the manifest records `tekken.json`'s sha256 and the `mistral_common` version instead, and hashes
+  `params.json` / `tekken.json` with the model files. `--tokenizer-mode` and `--tokenizer` values are no longer
+  redacted in the recorded arguments.
 - Leaderboard: the default benchmark set of Overall and SEM-ECI is the 35 benchmarks of the LLM-jp-4.1-VL-9B model
   card except StrongREJECT (24 before). The 11 newer benchmarks (MuirBench, SimpleVQA, WorldVQA, MDPBench, GDP.pdf,
   Global-MMLU-Lite, SciCode-Verified, MultiChallenge, Apex 2025, ArXivMath, AA-Omniscience) now count. AA-LCR and
