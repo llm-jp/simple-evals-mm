@@ -4,8 +4,10 @@
 //  * view state in the query string (?k=v&...), so a section anchor (#...) can follow it; links of the earlier
 //    #k=v form are still read;
 //  * two buttons under each chart / table (as on Epoch AI's ECI page): Share (X, LinkedIn, copy the link to that view
-//    in its current state) and Download graph (PNG / SVG of a chart); a saved image carries the chart's
-//    title and the LLM-jp logo with "simple-evals-mm · CC BY 4.0" at the bottom left.
+//    in its current state) and Download graph (PNG / SVG of a chart). A chart card (`card`: the leaderboard's
+//    ranking and cost-vs-score charts, Trends' SEM-ECI over time) is saved as the card shows it, in the theme shown:
+//    its title and mark, subtitle, legends, chart and notes (cardImage). Other charts carry the chart's title and the
+//    LLM-jp logo with "simple-evals-mm · CC BY 4.0" at the bottom left.
 (function () {
   const BASE = new URL(".", document.currentScript.src).href;  // the site root (share.js lives there)
   const STATE_HASH = /^#[a-z]+=/;
@@ -102,9 +104,84 @@
     text(logo ? 38 : 12, h + top + 23, "simple-evals-mm · CC BY 4.0", 12, "start", 600);
     return { svg: new XMLSerializer().serializeToString(out), w, h: h + top + bottom };
   }
-  async function svgBlob(svg, title) { const s = await standalone(svg, title); return new Blob([s.svg], { type: "image/svg+xml" }); }
-  async function pngBlob(svg, title, scale) {
-    const s = await standalone(svg, title);
+  // a chart card as one image, what the card shows (WYSIWYG): its parts marked data-x in page order, drawn with their
+  // computed styles (the current theme). data-x="head": a title (data-x-title) and the mark (data-x-mark: logo +
+  // text) at the right; "text": a wrapped paragraph; "legend": a row of items (each: an <svg>, a .dot or a .lg-band,
+  // then its text); "chart": the chart's svg (inlined as `standalone` does). Hidden or empty parts are left out
+  async function cardImage(card, svg) {
+    const NS = "http://www.w3.org/2000/svg", ccs = getComputedStyle(card), pad = 16;
+    const vb = svg.viewBox.baseVal, cw = vb && vb.width ? vb.width : svg.clientWidth, ch = vb && vb.height ? vb.height : svg.clientHeight;
+    const W = cw + 2 * pad, out = document.createElementNS(NS, "svg"), body = [];
+    const ctx = document.createElement("canvas").getContext("2d");
+    const width = (t, cs) => { ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return ctx.measureText(t).width; };
+    const txt = (x, y, t, cs, anchor) => { const e = document.createElementNS(NS, "text"); e.setAttribute("x", x); e.setAttribute("y", y);
+      e.setAttribute("text-anchor", anchor || "start"); e.setAttribute("style", `fill:${cs.color};font-family:${cs.fontFamily};font-size:${cs.fontSize};font-weight:${cs.fontWeight}`);
+      e.textContent = t; body.push(e); };
+    const shown = e => !e.hidden && e.offsetParent !== null && (e.textContent.trim() || e.querySelector("svg, img"));
+    let y = pad;
+    for (const part of card.querySelectorAll("[data-x]")) {
+      if (!shown(part)) continue;
+      const kind = part.dataset.x, cs = getComputedStyle(part);
+      if (kind === "head") {
+        const t = part.querySelector("[data-x-title]"), tcs = getComputedStyle(t), fs = parseFloat(tcs.fontSize);
+        txt(pad, y + fs, t.textContent, tcs);
+        const mk = part.querySelector("[data-x-mark]");
+        if (mk && mk.offsetParent !== null) {
+          const mcs = getComputedStyle(mk), mt = mk.textContent.trim(), tw = width(mt, mcs), im = mk.querySelector("img");
+          txt(W - pad, y + fs * 0.8, mt, mcs, "end");
+          if (im) { const e = document.createElementNS(NS, "image"), s = im.offsetWidth || 18; e.setAttribute("href", im.getAttribute("src"));
+            e.setAttribute("x", W - pad - tw - 6 - s); e.setAttribute("y", y + fs * 0.8 - s + 3); e.setAttribute("width", s); e.setAttribute("height", s); body.push(e); }
+        }
+        y += fs * 1.35;
+      } else if (kind === "text") {
+        const fs = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight) || fs * 1.4, words = part.textContent.trim().split(/\s+/);
+        let line = "";
+        y += parseFloat(cs.marginTop) || 0;
+        for (const w of words) {
+          if (line && width(line + " " + w, cs) > W - 2 * pad) { txt(pad, y + fs, line, cs); y += lh; line = w; } else line = line ? line + " " + w : w;
+        }
+        if (line) { txt(pad, y + fs, line, cs); y += lh; }
+      } else if (kind === "legend") {
+        y += parseFloat(cs.marginTop) || 0;
+        let x = pad; const fs = parseFloat(cs.fontSize) || 13, lh = fs + 12;
+        for (const it of part.children) {
+          if (it.hidden || it.offsetParent === null) continue;
+          const ics = getComputedStyle(it), label = it.textContent.trim(), w = 16 + 6 + width(label, ics) + 18;
+          if (x > pad && x + w > W - pad) { x = pad; y += lh; }
+          const icon = it.querySelector("svg"), dot = it.querySelector(".dot"), band = it.querySelector(".lg-band"), cy = y + lh / 2;
+          if (icon) { const c = icon.cloneNode(true); c.setAttribute("x", x); c.setAttribute("y", cy - 8); c.setAttribute("width", 16); c.setAttribute("height", 16);
+            c.setAttribute("style", `color:${ics.color}`); body.push(c); }
+          else if (dot || band) { const e = document.createElementNS(NS, dot ? "circle" : "rect"), bg = getComputedStyle(dot || band).backgroundColor;
+            if (dot) { e.setAttribute("cx", x + 8); e.setAttribute("cy", cy); e.setAttribute("r", 5); }
+            else { e.setAttribute("x", x + 1); e.setAttribute("y", cy - 7); e.setAttribute("width", 14); e.setAttribute("height", 14); e.setAttribute("rx", 3); }
+            e.setAttribute("fill", bg); e.setAttribute("opacity", getComputedStyle(it).opacity); body.push(e); }
+          txt(x + 22, cy + fs * 0.35, label, ics);
+          x += w;
+        }
+        y += lh;
+      } else if (kind === "chart") {
+        y += 6;
+        const clone = svg.cloneNode(true), src = [svg, ...svg.querySelectorAll("*")], dst = [clone, ...clone.querySelectorAll("*")];
+        src.forEach((el, i) => { const s2 = getComputedStyle(el); dst[i].removeAttribute("class"); dst[i].setAttribute("style", STYLE_PROPS.map(p => `${p}:${s2.getPropertyValue(p)}`).join(";")); });
+        clone.setAttribute("x", pad); clone.setAttribute("y", y); clone.setAttribute("width", cw); clone.setAttribute("height", ch);
+        body.push(clone); y += ch + 6;
+      }
+    }
+    y += pad;
+    out.setAttribute("xmlns", NS); out.setAttribute("viewBox", `0 0 ${W} ${y}`); out.setAttribute("width", W); out.setAttribute("height", y);
+    const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", "100%"); bg.setAttribute("height", "100%");
+    bg.setAttribute("fill", ccs.backgroundColor); out.appendChild(bg);
+    body.forEach(e => out.appendChild(e));
+    for (const im of out.querySelectorAll("image")) {
+      const href = im.getAttribute("href") || im.getAttribute("xlink:href");
+      if (href && !href.startsWith("data:")) { const d = await toDataURL(new URL(href, location.href).href); if (d) im.setAttribute("href", d); }
+    }
+    return { svg: new XMLSerializer().serializeToString(out), w: W, h: y };
+  }
+  const render = (svg, title, card) => card ? cardImage(card, svg) : standalone(svg, title);
+  async function svgBlob(svg, title, card) { const s = await render(svg, title, card); return new Blob([s.svg], { type: "image/svg+xml" }); }
+  async function pngBlob(svg, title, scale, card) {
+    const s = await render(svg, title, card);
     const img = new Image(); const url = URL.createObjectURL(new Blob([s.svg], { type: "image/svg+xml" }));
     await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
     const c = document.createElement("canvas"); c.width = s.w * scale; c.height = s.h * scale;
@@ -138,7 +215,8 @@
     const id = () => anchorFor(b, opt.id), nm = () => (typeof opt.name === "function" ? opt.name() : opt.name) || opt.id;
     const title = () => (typeof opt.title === "function" ? opt.title() : opt.title) || nm();
     const svg = () => typeof opt.svg === "string" ? document.getElementById(opt.svg) : opt.svg;
-    const png = async () => new File([await pngBlob(svg(), title(), 2)], `${nm()}-${today()}.png`, { type: "image/png" });
+    const card = () => typeof opt.card === "string" ? document.getElementById(opt.card) : opt.card;  // a chart card: the image is the card
+    const png = async () => new File([await pngBlob(svg(), title(), 2, card())], `${nm()}-${today()}.png`, { type: "image/png" });
     const b = document.createElement("div"); b.className = "share-bar";
     const menu = (icon, label, items) => {
       const w = document.createElement("div"); w.className = "share-menu";
@@ -169,12 +247,12 @@
     const dl = [];
     if (opt.svg) {
       dl.push(["image", "PNG", "Download this chart as a PNG image", async () => { const f = await png(); download(f.name, f); }]);
-      dl.push(["image", "SVG", "Download this chart as an SVG image", async () => download(`${nm()}-${today()}.svg`, await svgBlob(svg(), title()))]);
+      dl.push(["image", "SVG", "Download this chart as an SVG image", async () => download(`${nm()}-${today()}.svg`, await svgBlob(svg(), title(), card()))]);
     }
     if (dl.length) menu("download", "Download graph", dl);
     after.insertAdjacentElement("afterend", b);
     return b;
   }
 
-  window.SHARE = { stateString, writeState, anchors, bar, copy, linkTo };
+  window.SHARE = { stateString, writeState, anchors, bar, copy, linkTo, pngBlob, svgBlob };
 })();

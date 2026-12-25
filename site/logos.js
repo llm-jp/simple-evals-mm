@@ -1,4 +1,4 @@
-// Developer logos (24x24 SVG path data) and brand colors, copied from JFinBench's data.js.
+// Developer logos (24x24 SVG path data, copied from JFinBench's data.js) and the organization palette.
 // Keys are referenced by the model rows of site/leaderboard.yaml (`logo`); a missing key falls back to the developer initial.
 window.LB_LOGOS = {
  "logos": {
@@ -20,20 +20,33 @@ window.LB_LOGOS = {
   "llmjp": "assets/llm-jp-logo.png",
   "inkling": "assets/inkling-logo.png"
  },
- "logoColors": {
-  "zai": "#1a1a1a",
-  "google": "#4285F4",
-  "llmjp": "#2563EB",
-  "inkling": "#000000",
-  "anthropic": "#191919",
-  "openai": "#000000",
-  "googlegemini": "#8E75B2",
-  "meta": "#0467DF",
-  "kimi": "#000000",
-  "deepseek": "#5786FE",
-  "xiaomi": "#FF6900",
-  "qwen": "#6950EF",
-  "mistralai": "#FA520F",
-  "_fallback": "#2D2D2D"
+ // The organization palette, the one source of org colours on the site (bars, chart names and lines, logos, legends,
+ // Trends): per logo key, the fill in light and dark mode and the text colour to put on each. Chromatic slots are
+ // the brands' colours moved until every pair stays apart in normal and colour-blind vision (dataviz validator, all
+ // pairs: normal-vision dE >= 16, protan/deutan dE >= 8.9) and contrasts >= 3:1 with both themes' surfaces and with white
+ // (googlegemini, not on the leaderboard now: 2.96:1 on the light surface).
+ // Near-black brands share black (light) / near-white (dark), as their brands do: tell them apart by logo and name.
+ // xiaomi and mistralai are not on the leaderboard and were not validated against Qwen's orange.
+ "orgColors": {
+  "anthropic":    {"light": "#a05431", "dark": "#a05431", "text": "#ffffff", "textDark": "#ffffff"},
+  "google":       {"light": "#23a353", "dark": "#23a353", "text": "#ffffff", "textDark": "#ffffff"},
+  "qwen":         {"light": "#fc5711", "dark": "#fc5711", "text": "#ffffff", "textDark": "#ffffff"},
+  "deepseek":     {"light": "#635fa6", "dark": "#635fa6", "text": "#ffffff", "textDark": "#ffffff"},
+  "meta":         {"light": "#1053ff", "dark": "#1053ff", "text": "#ffffff", "textDark": "#ffffff"},
+  "llmjp":        {"light": "#019ec2", "dark": "#019ec2", "text": "#ffffff", "textDark": "#ffffff"},
+  "googlegemini": {"light": "#9b80fe", "dark": "#9b80fe", "text": "#ffffff", "textDark": "#ffffff"},
+  "xiaomi":       {"light": "#e65c00", "dark": "#e65c00", "text": "#ffffff", "textDark": "#ffffff"},
+  "mistralai":    {"light": "#d9341a", "dark": "#d9341a", "text": "#ffffff", "textDark": "#ffffff"},
+  "openai":       {"light": "#111111", "dark": "#ebeae5", "text": "#ffffff", "textDark": "#111111"},
+  "kimi":         {"light": "#1f1f1f", "dark": "#dcdbd5", "text": "#ffffff", "textDark": "#111111"},
+  "zai":          {"light": "#2e2e2e", "dark": "#cdccc5", "text": "#ffffff", "textDark": "#111111"},
+  "inkling":      {"light": "#5c5c5c", "dark": "#a9a8a1", "text": "#ffffff", "textDark": "#111111"},
+  "_fallback":    {"light": "#85847f", "dark": "#85847f", "text": "#ffffff", "textDark": "#ffffff"}
  }
+};
+// an organization's colour in a theme (default: the one shown): {fill, text}; a logo drawn on a white disc uses "light"
+window.LB_ORG = (logo, theme) => {
+  const c = window.LB_LOGOS.orgColors[logo] || window.LB_LOGOS.orgColors._fallback;
+  const dark = (theme || document.documentElement.dataset.themeShown) === "dark";
+  return { fill: dark ? c.dark : c.light, text: dark ? c.textDark : c.text };
 };
