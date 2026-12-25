@@ -49,7 +49,8 @@ model setting and dataset (`site/leaderboard.yaml` is the public one: site texts
 model rows; a row has one or more settings, the lowest effort first, and the page's Configs filter lists them
 all). A model row with `superseded_by: <model key>` is an older version of that row: the Leaderboard pages (ranking,
 charts, table, All results) leave it out of the default Configs selection ("Older versions hidden by default"; a
-tick or the All preset shows it, and a shared link keeps it with `on=`), while Trends and Parity show every model.
+tick or the All preset shows it, and a shared link keeps it with `on=`), while Trends, Parity and the Leaderboard's
+"SEM-ECI over time" card show every model.
 It runs the comparability check on every column and shows only jobs it can vouch for; any other
 (setting, dataset) is left off the page with the reason. A job is refused when, for example:
 

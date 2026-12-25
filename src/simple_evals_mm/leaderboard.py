@@ -937,7 +937,7 @@ OG_PAGES = ("index.html", "changelog.html", "explore/index.html", "trends/index.
 
 # the pages whose local scripts and styles stamp_assets versions, with those files (relative to the site root)
 STAMPED = {"changelog.html": ("style.css", "changelog.js", "theme.js"),
-          "index.html": ("style.css", "logos.js", "data.js", "charts.js", "share.js", "theme.js"),
+          "index.html": ("style.css", "logos.js", "data.js", "charts.js", "share.js", "trends.js", "trends-view.js", "theme.js"),
           "trends/index.html": ("style.css", "logos.js", "charts.js", "data.js", "trends.js", "share.js", "theme.js"),
           "explore/index.html": ("style.css", "explore/source.js", "data.js", "theme.js"),
           "docs/index.html": ("style.css", "theme.js"),

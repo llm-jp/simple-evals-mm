@@ -26,6 +26,14 @@
     const url = location.pathname + (kv.length ? "?" + kv.join("&") : "") + hash;
     if (url !== location.pathname + location.search + location.hash) history.replaceState(null, "", url);
   }
+  // two scripts on one page (the Leaderboard and its SEM-ECI card) each write their own keys: a part is the "k=v" list
+  // of one script with the keys it owns; the query string is every part plus the keys of the first URL no part owns yet
+  const PARTS = {}, OWN = {}, INIT = stateString().split("&").filter(Boolean);
+  function writePart(name, kv, keys) {
+    PARTS[name] = kv; OWN[name] = keys;
+    const owned = new Set(Object.values(OWN).flat());
+    writeState([...Object.values(PARTS).flat(), ...INIT.filter(x => !owned.has(x.split("=")[0]))]);
+  }
   const linkTo = id => location.origin + location.pathname + location.search + "#" + id;
 
   function copy(text, btn) {
@@ -255,5 +263,5 @@
     return b;
   }
 
-  window.SHARE = { stateString, writeState, anchors, bar, copy, linkTo, pngBlob, svgBlob };
+  window.SHARE = { stateString, writeState, writePart, anchors, bar, copy, linkTo, pngBlob, svgBlob };
 })();

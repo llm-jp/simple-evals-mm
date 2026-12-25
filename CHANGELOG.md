@@ -7,6 +7,11 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site: the Leaderboard has a "SEM-ECI over time" card after Cost & tokens: the Trends page's time chart
+  (proprietary and open-weight running bests, the gap now, All / Multimodal / Text as `idx=`) with a link to the
+  Trends page, which keeps every chart. It follows Best / All, Configs and Highlight models, and shows older versions
+  too. "SEM-ECI" is a choice of the score menu: the ranking, the scatter (against the cost and output tokens of
+  Overall's benchmarks) and the table on the SEM-ECI scale, with the 90% interval in the tooltip.
 - Site: Explore, Docs, Parity and About in the new design. Explore has a left sidebar with the views (Benchmarks,
   Questions, Compare answers, Heatmap, Trials) and their filters; the benchmark list is a sortable table with a bar
   per mean score; the new "Compare answers" view shows 2-4 settings' answers to one question side by side (reward,
