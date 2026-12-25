@@ -154,6 +154,7 @@
     for (const w of wraps) {
       w.innerHTML = `<button class="filter-btn" aria-expanded="false">Configs ${CHEV}</button><div class="panel" hidden><div class="presets">`
         + (opts.latest ? `<button data-preset="latest" title="Every model except older versions of a model shown">Latest</button>` : "")
+        + (opts.flagship ? `<button data-preset="flagship" title="Each organisation's current flagship model">Flagship</button>` : "")
         + `<button data-preset="all">All</button><button data-preset="proprietary">Proprietary</button><button data-preset="open">Open-weight</button>`
         + BANDS.map(([k, lab, tip]) => `<button data-preset="band:${k}" title="Open-weight models with ${tip} total parameters">${lab}</button>`).join("")
         + `<button data-preset="none">None</button>`
@@ -173,7 +174,7 @@
       });
       w.querySelector(".presets").addEventListener("click", e => {
         const pr = e.target.dataset.preset; if (!pr) return;
-        const keep = m => pr === "all" || (!older(m) && (pr === "latest" || m.type === pr || (pr.startsWith("band:") && band(m) === pr.slice(5))));
+        const keep = m => pr === "all" || (!older(m) && (pr === "latest" || (pr === "flagship" && m.flagship) || m.type === pr || (pr.startsWith("band:") && band(m) === pr.slice(5))));
         sel.clear(); models.filter(keep).forEach(m => cfgs(m).forEach(([c]) => sel.add(m.key + ":" + c)));
         done();
       });
@@ -244,7 +245,8 @@
     const n = (ix.benchmarks || []).length;
     const across = key === "multimodal" ? `the questions with images of ${n} benchmarks`
       : key === "text" ? `the questions without images of ${n} benchmarks` : `the ${n} default benchmarks`;
-    return `<a href="${docs}">SEM-ECI</a> is an item response theory estimate of general capability across ${across} (GPT-6 Astra (max) = 150, Qwen3.5-9B = 100)` + (best ? " · Highest-scoring effort level shown" : "");
+    return `Capability index (<a href="${docs}">SEM-ECI</a>): an item response theory estimate of general capability across ${across} (GPT-6 Astra (max) = 150, Qwen3.5-9B = 100)` + (best ? " · Highest-scoring effort level shown" : "")
+      + (key === "all" && (ix.settings || []).some(s => s.text_only) ? " · Text-only models: All estimated from the text questions only." : "");
   }
   window.CHARTS = { BANDS, band, eciSub, ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
 })();
