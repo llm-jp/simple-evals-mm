@@ -7,11 +7,13 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
-- Leaderboard site: a ranking bar chart above the cost-versus-score chart, one bar per shown model setting,
-  highest score first, with the score on each bar and the organization's logo and colour. It follows the same
-  controls as the chart and the table (score, Benchmarks, Best / All effort levels, Configs) and the org legend.
-  Settings with no value for the chosen score are left out. Over 25 settings, a "Show all" button shows the rest.
-  Narrow screens get horizontal bars.
+- Leaderboard site: a ranking bar chart above the cost-versus-score chart. It has one bar per shown model setting,
+  highest score first. The score is printed in the bar, in the organization's colour. Under each bar are the
+  organization's logo and the name with the effort level. It follows the same controls as the chart and the table
+  (score, Benchmarks, Best / All effort levels, Configs) and the org legend. Settings with no value for the chosen
+  score are left out, and a text-only subset is a checkered bar. Over 25 settings, a "Show all" button shows the
+  rest. On narrow screens the chart scrolls sideways. In Best, two effort levels with equal scores now resolve to
+  the higher one in the chart as well, as in the table.
 - `sem serve`: the probe also pins template variables that default to today through themselves
   (`{% set X = X | default(strftime_now(FMT) ...) %}`, Muse Glimmer 1.5's `current_date`). Before, such a server's
   probe hash changed with the day it started, so `--reuse-unchanged` refused a source job served on another day.
