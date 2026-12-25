@@ -7,13 +7,10 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
-- Site: Explore, Docs, Parity and About in the new design. Explore has a left sidebar with the views (Benchmarks,
-  Questions, Compare answers, Heatmap, Trials) and their filters; the benchmark list is a sortable table with a bar
-  per mean score; the new "Compare answers" view shows 2-4 settings' answers to one question side by side (reward,
-  output tokens, judge reply), with j / k or the arrow keys for the next question and a permalink; the heatmap sorts
-  hardest first and scrolls inside its column. Parity is one filterable table (model, verdict). About is a short
-  page with four points and links (the resume diagram is removed). The Trends method is a short summary; the full
-  method moved to [SEM-ECI and Overall](docs/results/sem-eci.md#method).
+- Site: Docs and About in the new design. Docs has the other pages' edges, a left nav and a right table of contents,
+  and styled code boxes, tables and callouts. About is a short page with four points and links (the resume diagram
+  is removed). The Trends method is a short summary; the full method moved to
+  [SEM-ECI and Overall](docs/results/sem-eci.md#method).
 - Site: a cell where every question is longer than the model's context reads "too long" (not 0) in the table, All
   results and the bar charts, and a cell where some are has a ‡ mark with the share. Scores, Overall and SEM-ECI do
   not change: such questions are scored 0 (the SEM-ECI docs said "missing", which no benchmark used).
