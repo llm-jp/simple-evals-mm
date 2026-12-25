@@ -16,6 +16,8 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   a benchmark counts once `min_settings` settings have it. The anchors still fix SEM-ECI's scale at 150 and 100; an
   anchor's capability is fitted on the benchmarks it has.
 - Removed: the Analysis page (`site/analysis.html`) and `sem site analysis`.
+- Site: the "simple-evals-mm · CC BY 4.0" mark is drawn inside each chart (top right), not next to the card title, so
+  titles keep the whole width on phones; the ranking chart has no organization legend (the logos under the bars say it).
 - Site: the ranking and cost-versus-score charts drop their caption lines and the list of Overall's benchmarks; the
   y axis is titled "Score (%)". The cost-versus-score chart has its own row of controls above it, as the table does.
 - Leaderboard site: a ranking bar chart above the cost-versus-score chart. It has one bar per shown model setting,

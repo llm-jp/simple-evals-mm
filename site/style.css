@@ -657,6 +657,7 @@ table.ar th.ar-task a:hover { text-decoration: underline; }
 .cc-title { font-size: 24px; font-weight: 650; letter-spacing: -0.01em; color: var(--text-primary); line-height: 1.25; }
 .cc-mark { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-top: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
 .cc-mark img { width: 16px; height: 16px; border-radius: 4px; }
+.chart-mark text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 600; fill: var(--text-muted); }
 .cc-sub { font-size: 15px; color: var(--text-muted); margin-top: 6px; max-width: 820px; line-height: 1.45; }
 .cc-cap { font-size: 13px; color: var(--text-muted); margin-top: 4px; line-height: 1.45; }
 .cc-sub:empty, .cc-cap:empty, .cc-notes:empty, .cc-legend:empty { display: none; }
