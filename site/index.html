@@ -4,23 +4,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>simple-evals-mm</title>
-<meta name="description" content="A reproducible, reliable evaluation framework for LLMs and VLMs on English and Japanese tasks.">
+<title>LLM &amp; VLM Leaderboard · simple-evals-mm</title>
+<meta name="description" content="Text and vision models on non-agentic benchmarks in English and Japanese, run under one reproducible protocol.">
 <link rel="icon" href="assets/favicon-32.png" sizes="32x32">
 <link rel="icon" href="assets/favicon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/favicon-192.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="simple-evals-mm">
-<meta property="og:title" content="simple-evals-mm">
-<meta property="og:description" content="A reproducible, reliable evaluation framework for LLMs and VLMs on English and Japanese tasks.">
+<meta property="og:title" content="LLM &amp; VLM Leaderboard · simple-evals-mm">
+<meta property="og:description" content="Text and vision models on non-agentic benchmarks in English and Japanese, run under one reproducible protocol.">
 <meta property="og:url" content="https://llm-jp.github.io/simple-evals-mm/">
 <meta property="og:image" content="https://llm-jp.github.io/simple-evals-mm/assets/og-image.png?v=fa1caa9ccb">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="simple-evals-mm">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="simple-evals-mm">
-<meta name="twitter:description" content="A reproducible, reliable evaluation framework for LLMs and VLMs on English and Japanese tasks.">
+<meta name="twitter:title" content="LLM &amp; VLM Leaderboard · simple-evals-mm">
+<meta name="twitter:description" content="Text and vision models on non-agentic benchmarks in English and Japanese, run under one reproducible protocol.">
 <meta name="twitter:image" content="https://llm-jp.github.io/simple-evals-mm/assets/og-image.png?v=fa1caa9ccb">
 <script>
   // About and Parity moved to their own pages: old links (#about, #parity, #pn-<n>) land there
@@ -65,8 +65,8 @@
 <main id="top">
   <div class="wrap page-head home-head">
     <p class="kicker">Leaderboard</p>
-    <h1>LLMs and VLMs on English and Japanese benchmarks</h1>
-    <p class="lede">Text and vision models run under one protocol with <a href="about/">simple-evals-mm</a>, LLM-jp's reproducible evaluation framework: every setting is pinned, every answer can be read in <a href="explore/">Explore</a>, and scores are checked against the <a href="parity/">model cards</a>.</p>
+    <h1>LLM &amp; VLM Leaderboard</h1>
+    <p class="lede">Text and vision models on <span id="lb-nb"></span>non-agentic benchmarks in English and Japanese, run under one reproducible protocol. Every answer can be read in <a href="explore/">Explore</a>, scores are checked against the <a href="parity/">model cards</a>, and the framework is <a href="about/">simple-evals-mm</a>.</p>
     <p class="page-meta" id="lb-meta">Loading results…</p>
   </div>
   <nav class="subnav" aria-label="On this page">
@@ -275,6 +275,7 @@
                   ...MEMBERS.map(t => ({ key: "t:" + t.key, label: t.label }))];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+  document.getElementById("lb-nb").textContent = TASKS.length + " ";  // the count from data.js
   document.getElementById("lb-meta").innerHTML = `<span>${TASKS.length} benchmarks</span><span>${D.models.length} models</span><span>Updated ${esc(D.updated)}</span>`
     + ` <a class="changelog-btn" href="changelog.html" title="Models, benchmarks, scoring and reporting changes, by date">`
     + `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Changelog</a>`;

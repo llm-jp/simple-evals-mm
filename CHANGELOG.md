@@ -20,8 +20,9 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   pages leave it out of the default Configs selection (a tick or the All preset shows it; shared links keep it with
   `on=`); Trends and Parity show every model. Set for DeepSeek-V4.1-Flash-1017 (-> 1214) and Muse Glimmer 30B (-> 1.5
   30B). The unreleased LLM-jp-4.1-VL 9B SFT row is removed from the site (and hidden in Explore); SEM-ECI is refitted.
-- Site: a redesign. The home page opens with what it shows ("LLMs and VLMs on English and Japanese benchmarks", one
-  line of context, the benchmark / model counts and the update date) instead of a second "simple-evals-mm" title, and a
+- Site: a redesign. The home page opens with what it shows ("LLM & VLM Leaderboard": text and vision models on the
+  non-agentic benchmarks in English and Japanese, the benchmark count from the data, the model count and the update
+  date; the page title and link previews say the same) instead of a second "simple-evals-mm" title, and a
   sticky section nav (Ranking, Cost & tokens, Table, All results, Citation) follows it. "About simple-evals-mm" and
   "Parity with model cards" move to their own pages (`about/`, `parity/`, in the top nav; old `#about`, `#parity` and
   `#pn-<n>` links redirect there). Every page shares one header (Leaderboard, Trends, Explore, Parity, Docs, About,
