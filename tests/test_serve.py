@@ -382,6 +382,12 @@ def test_probe_template_kwargs():
     assert mf.probe_template_kwargs("{{ messages }}") == mf.probe_template_kwargs(None) == {}
     assert mf.unpinned_clock_reads(HARMONY_DATE) == 0
     assert mf.unpinned_clock_reads('{{- "Current date: " + strftime_now("%Y-%m-%d") }}') == 1
+    # Muse Glimmer 1.5: the variable defaults to itself, else today
+    muse = "{%- set current_date = current_date | default(strftime_now('%Y-%m-%d') if strftime_now is defined else none) -%}"
+    assert mf.probe_template_kwargs(muse) == {"current_date": "2000-01-01"}
+    assert mf.unpinned_clock_reads(muse) == 0
+    # a default from the clock under another variable's name is not a request variable of X
+    assert mf.probe_template_kwargs("{% set d = other | default(strftime_now('%Y')) %}") == {}
 
 
 def test_restart_with_same_identity_is_recorded(engine_venv, hf_cache, tmp_path, monkeypatch):

@@ -41,9 +41,11 @@ PROBE_TEXT = "What color is this image? Answer in one word."
 # (/tokenize with messages), serving/hf_server.py (/tokenize)
 TOKENIZE_PATHS = ("/tokenize", "/v1/tokenize")
 # The date the probe renders for template variables that default to today ({% set X = strftime_now(FMT) %}, e.g. the
-# Harmony templates' conversation_start_date): a probe rendered on another day is the same token ids.
+# Harmony templates' conversation_start_date, or {% set X = X | default(strftime_now(FMT) ...) %}, e.g. Muse Glimmer
+# 1.5's current_date): a probe rendered on another day is the same token ids.
 PROBE_DATE = datetime(2000, 1, 1, tzinfo=UTC)
-CLOCK_DEFAULT = re.compile(r"""\bset\s+([A-Za-z_]\w*)\s*=\s*strftime_now\(\s*(['"])(.*?)\2\s*\)""")
+CLOCK_DEFAULT = re.compile(
+    r"""\bset\s+([A-Za-z_]\w*)\s*=\s*(?:\1\s*\|\s*default\(\s*)?strftime_now\(\s*(['"])(.*?)\2\s*\)""")
 SECRET_FLAG = re.compile(r"(?:api[-_]?key|token|secret|password)", re.IGNORECASE)
 
 
@@ -68,7 +70,7 @@ def probe_messages() -> list[dict]:
 
 def probe_template_kwargs(template: str | None) -> dict:
     """The chat_template_kwargs the probe sends: every variable the template defaults from the clock
-    ({% set X = strftime_now(FMT) %}) pinned to PROBE_DATE formatted with FMT, so the probe identifies the renderer and
+    ({% set X = strftime_now(FMT) %}, or X | default(strftime_now(FMT) ...)) pinned to PROBE_DATE formatted with FMT, so the probe identifies the renderer and
     not the day it ran. {} for a template that reads no clock (the probe request is then the same as before)."""
     return {m.group(1): PROBE_DATE.strftime(m.group(3)) for m in CLOCK_DEFAULT.finditer(template or "")}
 
