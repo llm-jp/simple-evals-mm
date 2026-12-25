@@ -5,7 +5,7 @@
 //    #k=v form are still read;
 //  * two buttons under each chart / table (as on Epoch AI's ECI page): Share (X, LinkedIn, copy the link to that view
 //    in its current state) and Download graph (PNG / SVG of a chart). A chart card (`card`: the leaderboard's
-//    ranking and cost-vs-score charts, Trends' SEM-ECI over time) is saved as the card shows it, in the theme shown:
+//    ranking and cost-vs-score charts, Trends' SEM-ECI over time) is saved as the card shows it:
 //    its title and mark, subtitle, legends, chart and notes (cardImage). Other charts carry the chart's title and the
 //    LLM-jp logo with "simple-evals-mm · CC BY 4.0" at the bottom left.
 (function () {
@@ -105,7 +105,7 @@
     return { svg: new XMLSerializer().serializeToString(out), w, h: h + top + bottom };
   }
   // a chart card as one image, what the card shows (WYSIWYG): its parts marked data-x in page order, drawn with their
-  // computed styles (the current theme). data-x="head": a title (data-x-title) and the mark (data-x-mark: logo +
+  // computed styles. data-x="head": a title (data-x-title) and the mark (data-x-mark: logo +
   // text) at the right; "text": a wrapped paragraph; "legend": a row of items (each: an <svg>, a .dot or a .lg-band,
   // then its text); "chart": the chart's svg (inlined as `standalone` does). Hidden or empty parts are left out
   async function cardImage(card, svg) {

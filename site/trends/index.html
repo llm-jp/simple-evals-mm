@@ -22,7 +22,6 @@
 <meta name="twitter:title" content="Trends · simple-evals-mm">
 <meta name="twitter:description" content="The simple-evals-mm ECI (SEM-ECI): every leaderboard model on one capability scale, from item response theory over every question.">
 <meta name="twitter:image" content="https://llm-jp.github.io/simple-evals-mm/assets/og-image.png?v=fa1caa9ccb">
-<script>/* saved theme before first paint */ const r = document.documentElement; let t = null; try { t = localStorage.getItem("theme"); } catch (e) {} if (t === "dark" || t === "light") r.dataset.theme = t; r.dataset.themeShown = r.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
 <link rel="stylesheet" href="../style.css?v=e25715f842">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
@@ -51,10 +50,6 @@
       <a aria-current="page" href="./">Trends</a>
       <a href="../docs/">Docs</a>
       <a href="https://github.com/llm-jp/simple-evals-mm" target="_blank" rel="noopener">Code</a>
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system">
-        <svg class="ic-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-        <svg class="ic-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-      </button>
     </nav>
   </div>
 </header>
@@ -92,7 +87,10 @@ table.bt td.l, table.bt th.l { text-align: left; }
 .seg.idx button { white-space: nowrap; }
 .t-ctl .scope, .b-ctl .scope { color: var(--text-muted); font-size: 13px; }
 .b-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; }
-.b-ctl #b-eff { margin-left: auto; }
+.b-ctl #b-eff { margin-left: 0; }
+/* the Configs filter (charts.js) at the right of each section's controls */
+.t-ctl .filter-wrap, .b-ctl .filter-wrap[data-filter="cfg"] { margin-left: auto; }
+.t-ctl .filter-wrap .panel, .b-ctl .filter-wrap[data-filter="cfg"] .panel { left: auto; right: 0; }
 .b-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 14px; cursor: pointer; }
 .b-row:hover { background: var(--surface-2); }
 .b-row .sw { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--border); flex: none; }
@@ -118,7 +116,7 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
       <p class="intro">The <b>simple-evals-mm ECI (SEM-ECI)</b> puts every model on one capability scale, estimated from the questions of the leaderboard benchmarks with item response theory, as <a href="https://epoch.ai/benchmarks/eci" target="_blank" rel="noopener">Epoch AI's Capabilities Index</a> does. Unlike a mean of scores, it weighs each question by how well it separates the models, so saturated benchmarks do not squeeze the differences together. Models can be much stronger on text than on images or the other way round, so there are three indices: <b>All</b> questions, <b>Multimodal</b> (the questions with images) and <b>Text</b> (the questions without; text-only models appear here only). <a href="#method">How it is computed</a>.</p>
 
       <div class="tr-sec"><h3>SEM-ECI over time</h3>
-        <div class="t-ctl"><div class="seg idx" role="group" aria-label="SEM-ECI index"><button data-v="all" aria-pressed="true">All</button><button data-v="multimodal" aria-pressed="false">Multimodal</button><button data-v="text" aria-pressed="false">Text</button></div><span class="scope"><span class="i-nq"></span> questions of <span class="i-nb"></span> benchmarks</span></div>
+        <div class="t-ctl"><div class="seg idx" role="group" aria-label="SEM-ECI index"><button data-v="all" aria-pressed="true">All</button><button data-v="multimodal" aria-pressed="false">Multimodal</button><button data-v="text" aria-pressed="false">Text</button></div><span class="scope"><span class="i-nq"></span> questions of <span class="i-nb"></span> benchmarks</span><div class="filter-wrap" data-filter="cfg"></div></div>
         <div class="card chart-card" id="time-card">
           <div class="cc-head" data-x="head"><div class="cc-title" id="time-title" data-x-title>SEM-ECI by release date</div><span class="cc-mark" data-x-mark><img src="../assets/llm-jp-logo.png" alt="">simple-evals-mm · CC BY 4.0</span></div>
           <div class="cc-cap" id="time-cap" data-x="text"></div>
@@ -127,8 +125,8 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
         </div></div>
 
       <div class="tr-sec"><h3>Every setting</h3>
-        <p class="intro">All effort levels, with 90% intervals (bootstrap over questions).</p>
-        <div class="t-ctl"><div class="seg idx" role="group" aria-label="SEM-ECI index"><button data-v="all" aria-pressed="true">All</button><button data-v="multimodal" aria-pressed="false">Multimodal</button><button data-v="text" aria-pressed="false">Text</button></div><span class="scope"><span class="i-nq"></span> questions of <span class="i-nb"></span> benchmarks</span></div>
+        <p class="intro">All effort levels shown, with 90% intervals (bootstrap over questions). Hiding models (Configs) does not change SEM-ECI values.</p>
+        <div class="t-ctl"><div class="seg idx" role="group" aria-label="SEM-ECI index"><button data-v="all" aria-pressed="true">All</button><button data-v="multimodal" aria-pressed="false">Multimodal</button><button data-v="text" aria-pressed="false">Text</button></div><span class="scope"><span class="i-nq"></span> questions of <span class="i-nb"></span> benchmarks</span><div class="filter-wrap" data-filter="cfg"></div></div>
         <svg class="tr-chart" id="c-rank" viewBox="0 0 960 600" role="img" aria-label="SEM-ECI (simple-evals-mm ECI) of every setting"></svg></div>
 
       <div class="tr-sec"><h3>SEM-ECI vs benchmark score</h3>
@@ -136,6 +134,7 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
         <div class="b-ctl">
           <div class="seg idx" role="group" aria-label="SEM-ECI index"><button data-v="all" aria-pressed="true">All</button><button data-v="multimodal" aria-pressed="false">Multimodal</button><button data-v="text" aria-pressed="false">Text</button></div><span class="scope"><span class="i-nq"></span> questions of <span class="i-nb"></span> benchmarks</span>
           <div class="filter-wrap" id="b-pick"><button class="filter-btn" aria-expanded="false"></button><div class="panel" hidden><div class="presets"><button data-act="reset">Default</button><button data-act="all">All</button><button data-act="none">None</button></div><div id="b-list"></div></div></div>
+          <div class="filter-wrap" data-filter="cfg"></div>
           <div class="seg" id="b-eff" role="group" aria-label="Settings shown"><button data-v="best" aria-pressed="true">Best</button><button data-v="all" aria-pressed="false">All effort levels</button></div>
         </div>
         <svg class="tr-chart" id="c-bench" viewBox="0 0 960 460" role="img" aria-label="Benchmark score against SEM-ECI (simple-evals-mm ECI)"></svg>
@@ -182,6 +181,7 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
 </footer>
 <script src="../logos.js"></script>
 <script src="../charts.js"></script>
+<script src="../data.js"></script>
 <script src="../trends.js"></script>
 <script src="../share.js"></script>
 <script>
@@ -197,6 +197,24 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
   const idxName = () => ik === "all" ? "SEM-ECI" : `SEM-ECI (${T.label})`;
   // organization colours: the site's organization palette (logos.js, charts.js)
   const orgs = CHARTS.orgsOf(ALLS);
+  // the Configs filter (charts.js, as on the leaderboard: same presets, same ids, same off= in the URL). It only hides
+  // points: SEM-ECI is fitted on every model, so its values and the axes do not change
+  // the leaderboard's models with SEM-ECI settings, each with only the levels that have one
+  const has = (m, l) => l && ALLS.some(s => s.model_key === m.key && s.label === l.label);
+  const MODELS = (window.LB || {models: []}).models.filter(m => ALLS.some(s => s.model_key === m.key))
+    .map(m => ({...m, low: has(m, m.low) ? m.low : undefined, mid: (m.mid || []).filter(l => has(m, l))}));
+  const CID = {};  // a setting -> "model key:level id"
+  for (const s of ALLS) { const m = MODELS.find(x => x.key === s.model_key), lv = m && CHARTS.levels(m).find(([, l]) => l.label === s.label); CID[s.key] = s.model_key + ":" + (lv ? lv[0] : s.label); }
+  const cfgSel = new Set(MODELS.flatMap(m => CHARTS.levels(m).map(([c]) => m.key + ":" + c)));
+  { const off = (SHARE.stateString().match(/(?:^|&)off=([^&]*)/) || [])[1]; if (off) off.split(",").map(decodeURIComponent).forEach(c => cfgSel.delete(c)); }
+  const vis = s => !CID[s.key] || cfgSel.has(CID[s.key]) || !MODELS.length;
+  const HIDE_NOTE = "Hiding models does not change SEM-ECI values (fitted on every model).";
+  const cfgWraps = [...document.querySelectorAll('.filter-wrap[data-filter="cfg"]')];
+  // a change redraws every chart; the control used keeps its place on the screen (the charts' heights change)
+  const cfgFilter = CHARTS.cfgFilter(cfgWraps, MODELS, cfgSel, w => { const y0 = w.getBoundingClientRect().top;
+    BEST = bestOf(); tip.style.opacity = 0; drawTime(); drawRank(); bench(); window.scrollBy(0, w.getBoundingClientRect().top - y0); });
+  CHARTS.panels(cfgWraps);
+  cfgWraps.forEach(w => { w.hidden = !MODELS.length; w.title = HIDE_NOTE; });
   const colorOf = s => CHARTS.ORG(s.logo).fill;
   // a point (as on the leaderboard chart): a dot in the organization's colour, inside a larger hover target
   function marker(parent, x, y, s, r = 11) {
@@ -225,26 +243,19 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
       g.addEventListener("mouseleave", () => { tip.style.opacity = 0; HL.model = null; applyPick(); });
     } else g.addEventListener("mouseleave", () => { tip.style.opacity = 0; });
   }
-  // labels: the first free spot of right / left / above / below; none if every spot overlaps
-  // `only`: candidates in priority order (the other points still block their space), each model labelled once and
-  // at most `max` labels; `r`: the markers' radius
+  // names next to their dots (charts.js: right, left, above, below; further out with a leader line; else none, the
+  // name shows on hover). `only`: candidates in priority order (the other points still block their space), each
+  // model labelled once and at most `max` labels; `r`: the markers' hover radius (the dot is about half of it)
   function labels(svg, pts, W, M, text, only, r = 12, max = Infinity) {
-    const taken = pts.map(p => ({x0: p.x - r, x1: p.x + r, y0: p.y - r, y1: p.y + r}));
-    const hit = b => taken.some(o => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
-    const done = new Set();
+    const dr = Math.max(4.5, Math.min(5.5, r * 0.5)), seen = new Set(), items = [];
     for (const p of only || pts.slice().sort((a, b) => b.s.index - a.s.index)) {
-      if (only && (done.has(p.s.model_key) || done.size >= max)) continue;
-      const tv = text(p.s), [t, e] = Array.isArray(tv) ? tv : [tv, ""], w = (t.length + (e ? e.length + 1 : 0)) * 6.6 + 4;  // [name, effort]
-      for (const [lx, ly, an] of [[p.x + 15, p.y + 4, "start"], [p.x - 15, p.y + 4, "end"], [p.x, p.y - 16, "middle"], [p.x, p.y + 25, "middle"], [p.x + 13, p.y - 13, "start"], [p.x - 13, p.y - 13, "end"], [p.x + 13, p.y + 21, "start"], [p.x - 13, p.y + 21, "end"]]) {
-        const b0 = an === "start" ? lx : an === "end" ? lx - w : lx - w / 2, b = {x0: b0, x1: b0 + w, y0: ly - 11, y1: ly + 3};
-        if (b.x0 < M.l || b.x1 > W - 4 || b.y0 < 2 || hit(b)) continue;
-        taken.push(b); done.add(p.s.model_key);
-        const tx = el("text", {class: "lbl", x: lx, y: ly, "text-anchor": an, "data-org": p.s.dev, "data-model": p.s.model_key, ...(p.b ? {"data-b": p.b} : {})}, svg, e ? t + " " : t);
-        if (e) el("tspan", {class: "eff"}, tx, e);
-        if (p.b) tx.style.fill = colorB(p.b);  // a benchmark's point: named in its curve's colour
-        break;
-      }
+      if (only && seen.has(p.s.model_key)) continue;
+      seen.add(p.s.model_key);
+      const tv = text(p.s), [t, e] = Array.isArray(tv) ? tv : [tv, ""];  // [name, effort]
+      items.push({x: p.x, y: p.y, r: dr, text: t, sub: e, cls: "lbl", fill: p.b ? colorB(p.b) : null,  // a benchmark's point: its curve's colour
+        attrs: {"data-org": p.s.dev, "data-model": p.s.model_key, ...(p.b ? {"data-b": p.b} : {})}});
     }
+    CHARTS.labels(svg, items, {box: {x0: M.l, x1: W - 4, y0: 2, y1: svg.viewBox.baseVal.height - M.b}, dots: pts.map(p => ({x: p.x, y: p.y, r: dr})), max, far: only ? 30 : 40});
   }
   // the counts in the text, for the index shown
   function idxText() {
@@ -260,7 +271,6 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
     document.getElementById("m-excl").textContent = ex.length ? "Not counted: " + ex.map(x => `${x.label} (${x.reason})`).join("; ") + "." : ""; }
   // legend: the organizations (charts.js), above the first chart; a click keeps one and goes into the URL
   HL.onPick = () => syncURL();
-  CHARTS.orgLegend(document.getElementById("tr-legend"), orgs, HL);
   // one range for every index, so the anchors (100, 150) stay in place when the index changes
   const ymin = Math.floor((Math.min(...ALLS.map(s => s.lo ?? s.index)) - 5) / 10) * 10, ymax = Math.ceil((Math.max(...ALLS.map(s => s.hi ?? s.index)) + 5) / 10) * 10;
 
@@ -280,10 +290,13 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
   function drawTime() {
     const svg = document.getElementById("c-time"); clear(svg);
     document.getElementById("time-title").textContent = `${idxName()} by release date`;
-    document.getElementById("time-cap").textContent = `Each model at its best setting, with its 90% interval; higher is more capable. Release date: the model's public release.`;
+    document.getElementById("time-cap").textContent = `Each model at its best setting shown, with its 90% interval; higher is more capable. Release date: the model's public release. ${HIDE_NOTE}`;
     const nw = narrow(), W = nw ? cw(svg) : 960, H = nw ? Math.round(W * 1.05) : 460, M = nw ? {l: 42, r: 12, t: 16, b: 44} : {l: 56, r: 24, t: 20, b: 44};
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const best = Object.values(S.reduce((a, s) => { if (s.released && (!a[s.model_key] || s.index > a[s.model_key].index)) a[s.model_key] = s; return a; }, {}));
+    const best = Object.values(S.filter(vis).reduce((a, s) => { if (s.released && (!a[s.model_key] || s.index > a[s.model_key].index)) a[s.model_key] = s; return a; }, {}));
+    const shownOrgs = new Set(best.map(s => s.dev));
+    CHARTS.orgLegend(document.getElementById("tr-legend"), orgs.filter(o => shownOrgs.has(o.dev)), HL);
+    if (!best.length) { el("text", {x: W / 2, y: H / 2, "text-anchor": "middle"}, svg, "No configuration selected (Configs)."); return; }
     const ts = best.map(s => Date.parse(s.released)), t0 = Math.min(...ts) - 20 * 864e5, t1 = Math.max(...ts) + 20 * 864e5;
     const sx = t => M.l + (t - t0) / (t1 - t0) * (W - M.l - M.r), sy = v => H - M.b - (v - ymin) / (ymax - ymin) * (H - M.t - M.b);
     for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v); }
@@ -303,8 +316,8 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
 
   // 2. every setting, ranked (organization colours); phones: each name above its row, the plot over the full width
   function drawRank() {
-    const svg = document.getElementById("c-rank"), rows = S.slice().sort((a, b) => b.index - a.index); clear(svg);
-    const nw = narrow(), W = nw ? cw(svg) : 960, M = nw ? {l: 12, r: 44, t: 8, b: 34} : {l: 270, r: 60, t: 12, b: 34}, rh = nw ? 38 : 26, H = M.t + M.b + rows.length * rh;
+    const svg = document.getElementById("c-rank"), rows = S.filter(vis).sort((a, b) => b.index - a.index); clear(svg);
+    const nw = narrow(), W = nw ? cw(svg) : 960, M = nw ? {l: 12, r: 44, t: 8, b: 34} : {l: 270, r: 60, t: 12, b: 34}, rh = nw ? 38 : 26, H = M.t + M.b + Math.max(1, rows.length) * rh;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r);
     for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b}, svg); if (!nw || (v - ymin) % 20 === 0) el("text", {x: sx(v), y: H - M.b + 18, "text-anchor": "middle"}, svg, v); }
@@ -352,8 +365,10 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
   }
   document.addEventListener("click", () => { const w = document.getElementById("b-pick"); w.querySelector(".panel").hidden = true; w.querySelector(".filter-btn").setAttribute("aria-expanded", "false"); });
   let effAll = false;  // dots: each model's best setting (highest index), or every effort level
-  let BEST = new Set(Object.values(S.reduce((a, s) => { if (!a[s.model_key] || s.index > a[s.model_key].index) a[s.model_key] = s; return a; }, {})).map(s => s.key));
-  const shown = s => effAll || BEST.has(s.key);
+  // each model's best setting among those shown (Configs)
+  const bestOf = () => new Set(Object.values(S.filter(vis).reduce((a, s) => { if (!a[s.model_key] || s.index > a[s.model_key].index) a[s.model_key] = s; return a; }, {})).map(s => s.key));
+  let BEST = bestOf();
+  const shown = s => vis(s) && (effAll || BEST.has(s.key));
   document.getElementById("b-eff").onclick = e => { const b = e.target.closest("button"); if (!b) return; effAll = b.dataset.v === "all";
     document.querySelectorAll("#b-eff button").forEach(x => x.setAttribute("aria-pressed", x === b)); bench(); };
   function bench() {
@@ -431,6 +446,8 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
     if (ik !== (TR.default || "all")) kv.push("idx=" + ik);
     if ([...pickedB].join(",") !== defB().join(",")) kv.push("b=" + [...pickedB].map(encodeURIComponent).join(","));
     if (effAll) kv.push("eff=all");
+    const off = Object.keys(CID).length ? cfgFilter.all.filter(c => !cfgSel.has(c)) : [];
+    if (off.length) kv.push("off=" + off.map(encodeURIComponent).join(","));  // as on the leaderboard
     SHARE.writeState(kv);  // the query string; an in-page anchor such as #method stays after it
   }
   for (const kv of SHARE.stateString().split("&")) {
@@ -446,7 +463,7 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
   function setIndex(k) {
     if (!IDXS[k] || k === ik) return;
     ik = k; T = IDXS[k]; S = T.settings;
-    BEST = new Set(Object.values(S.reduce((a, s) => { if (!a[s.model_key] || s.index > a[s.model_key].index) a[s.model_key] = s; return a; }, {})).map(s => s.key));
+    BEST = bestOf();
     pickedB.clear(); defB().forEach(x => pickedB.add(x));
     tip.style.opacity = 0; idxText(); drawTime(); drawRank(); bench();
   }
@@ -465,7 +482,6 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
   let lastW = document.querySelector(".tr-chart").parentElement.clientWidth;
   addEventListener("resize", () => { const w = document.querySelector(".tr-chart").parentElement.clientWidth;
     if (w === lastW || (!narrow() && lastW >= NARROW)) { lastW = w; return; } lastW = w; drawTime(); drawRank(); bench(); });
-  CHARTS.onTheme(() => { drawTime(); drawRank(); bench(); CHARTS.orgLegend(document.getElementById("tr-legend"), orgs, HL); });  // colours follow the theme
 })();
 </script>
 <script src="../theme.js"></script>
