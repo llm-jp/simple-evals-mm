@@ -102,12 +102,15 @@ KILLED=0
 while kill -0 "$PID" 2>/dev/null; do
   n=$(cat "$DIR/$JOB"/*/trials_a1.jsonl 2>/dev/null | wc -l)
   if [ "$n" -ge $(( NTOTAL / 3 )) ]; then
-    pkill -KILL -P "$PID" 2>/dev/null; kill -KILL "$PID" 2>/dev/null; KILLED=1; break
+    # every process of this run (uv, sem, and anything else started with its arguments), not only uv's child
+    pkill -KILL -u "$(id -u)" -f -- "--job-name $JOB --generate-only" 2>/dev/null; pkill -KILL -P "$PID" 2>/dev/null
+    kill -KILL "$PID" 2>/dev/null; KILLED=1; break
   fi
   sleep 1
 done
 wait "$PID" 2>/dev/null
 RC=$?
+while pgrep -u "$(id -u)" -f -- "--job-name $JOB --generate-only" >/dev/null 2>&1; do sleep 1; done  # the job lock is free once no process is left
 if [ ! -f "$DIR/$JOB/config.json" ]; then
   step "1 run (generate-only)" FAIL "no job written (rc $RC; $LOG/run.log)"
 elif [ "$KILLED" = 1 ]; then
