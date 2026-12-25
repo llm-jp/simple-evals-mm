@@ -16,6 +16,15 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   a benchmark counts once `min_settings` settings have it. The anchors still fix SEM-ECI's scale at 150 and 100; an
   anchor's capability is fitted on the benchmarks it has.
 - Removed: the Analysis page (`site/analysis.html`) and `sem site analysis`.
+- Site: a wide layout and one chart-card shape, after Artificial Analysis' charts. Every page shares one outer width
+  (up to 1600 px, 16-40 px side padding) and the same edges for the header, the sidebar and the content; long text
+  keeps a readable measure. The Leaderboard and Trends show a table of contents in a sticky left sidebar on wide
+  screens (the row of section links on narrower ones), and one sticky control bar (score, Benchmarks, Best / All,
+  Configs, and the new "Highlight models": up to 6 models keep their colour and names on the charts while the others
+  fade, kept in shared links as `hl=`) instead of a control row above every chart. Each chart card has a title, one
+  line of description, the chart, a footnote (what is averaged, the effort rule, the data date) beside Share /
+  Download, and its own controls (Cost / Output tokens, Log / Linear, benchmark curves) at its top right. Charts use
+  the card's width on wide screens; Explore shows three benchmark cards per row from 1560 px.
 - Leaderboard spec: a model row's `superseded_by: <model key>` marks an older version of another row. The Leaderboard
   pages leave it out of the default Configs selection (a tick or the All preset shows it; shared links keep it with
   `on=`); Trends and Parity show every model. Set for DeepSeek-V4.1-Flash-1017 (-> 1214) and Muse Glimmer 30B (-> 1.5

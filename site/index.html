@@ -27,7 +27,7 @@
   if (/^#(about)$/.test(location.hash)) location.replace("about/");
   else if (/^#(parity|pn-\d+)$/.test(location.hash)) location.replace("parity/" + (location.hash === "#parity" ? "" : location.hash));
 </script>
-<link rel="stylesheet" href="style.css?v=2b0b1b8026">
+<link rel="stylesheet" href="style.css?v=763baf624b">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -63,26 +63,26 @@
 </header>
 
 <main id="top">
-  <div class="wrap page-head home-head">
-    <p class="kicker">Leaderboard</p>
-    <h1>LLM &amp; VLM Leaderboard</h1>
-    <p class="lede">Text and vision models on <span id="lb-nb"></span>non-agentic benchmarks in English and Japanese, run under one reproducible protocol. Every answer can be read in <a href="explore/">Explore</a>, scores are checked against the <a href="parity/">model cards</a>, and the framework is <a href="about/">simple-evals-mm</a>.</p>
-    <p class="page-meta" id="lb-meta">Loading results…</p>
-  </div>
-  <nav class="subnav" aria-label="On this page">
-    <div class="wrap">
+  <div class="wrap page-grid">
+    <div class="page-head home-head">
+      <p class="kicker">Leaderboard</p>
+      <h1>LLM &amp; VLM Leaderboard</h1>
+      <p class="lede">Text and vision models on <span id="lb-nb"></span>non-agentic benchmarks in English and Japanese, run under one reproducible protocol. Every answer can be read in <a href="explore/">Explore</a>, scores are checked against the <a href="parity/">model cards</a>, and the framework is <a href="about/">simple-evals-mm</a>.</p>
+      <p class="page-meta" id="lb-meta">Loading results…</p>
+    </div>
+    <nav class="toc subnav" aria-label="On this page">
+      <p class="toc-title">On this page</p>
       <a href="#rank-card" data-sec="rank-card">Ranking</a>
       <a href="#chart-card" data-sec="chart-card">Cost &amp; tokens</a>
       <a href="#table" data-sec="table">Table</a>
       <a href="#all-results" data-sec="all-results">All results</a>
       <a href="#cite" data-sec="cite">Citation</a>
-    </div>
-  </nav>
-
+    </nav>
+    <div class="page-main">
   <section id="leaderboard">
     <div class="wrap">
       <h2 class="sr-only">Leaderboard</h2>
-      <div class="controls lb-top" role="toolbar" aria-label="Chart options">
+      <div class="controls lb-top gbar" role="toolbar" aria-label="Leaderboard options (every chart and table)">
         <div class="pick-wrap">
           <select class="pick" id="pick-subject" aria-label="Score shown on the chart and in the table"></select></div>
         <div class="filter-wrap" data-filter="tasks" hidden>
@@ -101,6 +101,7 @@
           <button data-v="all" aria-pressed="false">All effort levels</button>
         </span>
         <div class="filter-wrap right" data-filter="cfg"></div>
+        <div class="filter-wrap right" data-filter="hl"></div>
       </div>
 
       <div class="card chart-card rank-card" id="rank-card">
@@ -120,34 +121,26 @@
         </div>
         <div class="cc-notes" id="rank-note" data-x="text"></div>
         <div class="rank-foot">
+          <div class="cc-fn" id="rank-fn" data-x="text"></div>
           <button type="button" class="rank-more" id="rank-more" aria-expanded="false" hidden></button>
         </div>
-      </div>
-
-      <div class="controls lb-top chart-top" role="toolbar" aria-label="Scatter options">
-        <div class="pick-wrap" id="chart-pick"></div>
-        <div class="filter-wrap" data-filter="tasks" hidden>
-          <button class="filter-btn" aria-expanded="false" title="Benchmarks averaged into Overall">Benchmarks <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-left:2px" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-          <div class="panel" hidden>
-            <div class="presets">
-              <button data-preset="default" title="The benchmarks of Overall and SEM-ECI">Default</button><button data-preset="all">All</button><button data-preset="ja">Japanese</button><button data-preset="en">English</button>
-              <button data-preset="multimodal" title="Benchmarks with images in the input">Multimodal</button><button data-preset="text">Text only</button><button data-preset="none">None</button>
-            </div>
-            <div class="task-list"></div>
-          </div>
-        </div>
-        <div class="meta" aria-hidden="true"></div>
-        <span class="seg" data-key="view" title="Best: each model at its highest-scoring effort level on this score (chart and table)">
-          <button data-v="best" aria-pressed="true">Best</button>
-          <button data-v="all" aria-pressed="false">All effort levels</button>
-        </span>
-        <div class="filter-wrap right" data-filter="cfg"></div>
       </div>
 
       <div class="card chart-card" id="chart-card">
         <div class="cc-head" data-x="head">
           <div class="cc-title" id="chart-card-title" data-x-title>Overall score vs. cost per question</div>
+          <div class="axis-controls cc-tools" role="toolbar" aria-label="X axis">
+              <span class="seg" data-key="x">
+                <button data-v="cost" aria-pressed="true">Cost</button>
+                <button data-v="tok" aria-pressed="false">Output tokens</button>
+              </span>
+              <span class="seg" data-key="scale">
+                <button data-v="log" aria-pressed="true">Log</button>
+                <button data-v="linear" aria-pressed="false">Linear</button>
+              </span>
+            </div>
         </div>
+        <div class="cc-sub" id="chart-sub" data-x="text"></div>
                 <div class="org-legend cc-legend" id="org-legend" data-x="legend" title="Hover an organization to highlight it; click to keep it"></div>
         <div class="chart-legend cc-legend" id="chart-legend" data-x="legend"></div>
         <div class="chart-wrap" data-x="chart">
@@ -158,62 +151,33 @@
           <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
         </div>
         <div class="chart-foot">
-          <div class="axis-controls" role="toolbar" aria-label="X axis">
-            <span class="seg" data-key="x">
-              <button data-v="cost" aria-pressed="true">Cost</button>
-              <button data-v="tok" aria-pressed="false">Output tokens</button>
-            </span>
-            <span class="seg" data-key="scale">
-              <button data-v="log" aria-pressed="true">Log</button>
-              <button data-v="linear" aria-pressed="false">Linear</button>
-            </span>
-          </div>
+          <div class="cc-fn" id="chart-fn" data-x="text"></div>
         </div>
       </div>
 
-      <div class="controls lb-top table-top" id="table" role="toolbar" aria-label="Table options">
-        <div class="pick-wrap" id="table-pick"></div>
-        <div class="filter-wrap" data-filter="tasks" hidden>
-          <button class="filter-btn" aria-expanded="false" title="Benchmarks averaged into Overall">Benchmarks <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-left:2px" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-          <div class="panel" hidden>
-            <div class="presets">
-              <button data-preset="default" title="The benchmarks of Overall and SEM-ECI">Default</button><button data-preset="all">All</button><button data-preset="ja">Japanese</button><button data-preset="en">English</button>
-              <button data-preset="multimodal" title="Benchmarks with images in the input">Multimodal</button><button data-preset="text">Text only</button><button data-preset="none">None</button>
-            </div>
-            <div class="task-list"></div>
-          </div>
+      <div class="card table-card" id="table">
+        <div class="cc-head"><div class="cc-title" id="table-title">Scores</div></div>
+        <div class="cc-sub" id="table-sub">Score, spread over repeats, cost and output tokens per question, and the share of answers cut off, refused or too long; click a row for its settings and jobs.</div>
+        <div class="table-wrap">
+          <table class="lb" id="lb">
+            <thead><tr></tr></thead>
+            <tbody></tbody>
+          </table>
         </div>
-        <div class="meta" aria-hidden="true"></div>
-        <span class="seg" data-key="view" title="Best: each model at its highest-scoring effort level on this score (chart and table)">
-          <button data-v="best" aria-pressed="true">Best</button>
-          <button data-v="all" aria-pressed="false">All effort levels</button>
-        </span>
-        <div class="filter-wrap right" data-filter="cfg"></div>
+        <p class="note cc-fn" id="table-note"></p>
       </div>
-      <div class="table-wrap">
-        <table class="lb" id="lb">
-          <thead><tr></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <p class="note" id="table-note"></p>
     </div>
   </section>
 
   <section id="all-results">
     <div class="wrap">
       <h2>All results</h2>
-      <div class="controls lb-top ar-top" role="toolbar" aria-label="All results options">
-        <div class="pick-wrap"><select class="pick" id="ar-cat" aria-label="Benchmark category"></select></div>
-        <div class="meta" aria-hidden="true"></div>
-        <span class="seg" data-key="view" title="Best: each model at its highest-scoring effort level on this score (chart and table)">
-          <button data-v="best" aria-pressed="true">Best</button>
-          <button data-v="all" aria-pressed="false">All effort levels</button>
-        </span>
-        <div class="filter-wrap right" data-filter="cfg"></div>
+      <div class="card table-card ar-card">
+        <div class="cc-head"><div class="cc-sub ar-sub">Every benchmark for every model shown; the best score in each column dark, the second light.</div>
+          <div class="cc-tools"><div class="pick-wrap"><select class="pick" id="ar-cat" aria-label="Benchmark category"></select></div></div></div>
+        <div class="ar-wrap"><table class="ar" id="ar-table"></table></div>
+        <p class="note cc-fn" id="ar-note"></p>
       </div>
-      <div class="ar-wrap"><table class="ar" id="ar-table"></table></div>
-      <p class="note" id="ar-note"></p>
     </div>
   </section>
 
@@ -233,6 +197,8 @@
       </div>
     </div>
   </section>
+    </div>
+  </div>
 </main>
 
 <footer class="site-foot">
@@ -250,7 +216,7 @@
 
 <script src="logos.js?v=8ae056c05d"></script>
 <script src="data.js?v=6d7de8ed38"></script>
-<script src="charts.js?v=1ee60219ce"></script>
+<script src="charts.js?v=857c25ffca"></script>
 <script src="share.js?v=28e8ef08f6"></script>
 <script>
 (function () {
@@ -342,8 +308,6 @@
       dd.querySelectorAll(".dd-opt").forEach(b => b.setAttribute("aria-selected", String(b.dataset.v === pick.value))); }); };
   pick.hidden = true;
   mountDD(dd => pick.after(dd));
-  mountDD(dd => document.getElementById("chart-pick").appendChild(dd));
-  mountDD(dd => document.getElementById("table-pick").appendChild(dd));
   document.addEventListener("click", e => { if (!dds.some(dd => dd.contains(e.target))) ddClose(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") ddClose(); });
   function syncSegs() {
@@ -359,6 +323,9 @@
 
   // ---- panels: configs (charts.js; one selection, shown above the chart, the table and All results) and task columns ----
   const cfgFilter = CHARTS.cfgFilter([...document.querySelectorAll('.filter-wrap[data-filter="cfg"]')], D.models, state.cfg, w => keepPos(w, render), { latest: true });
+  // "Highlight models": the chosen models keep their colour and names on the ranking and the scatter (?hl=a,b)
+  const HLM = new Set();
+  const hlPicker = CHARTS.modelPicker([...document.querySelectorAll('.filter-wrap[data-filter="hl"]')], D.models, HLM, w => keepPos(w, render));
   const wraps = [...document.querySelectorAll(".filter-wrap")];
   CHARTS.panels(wraps);
   const taskWraps = wraps.filter(w => w.dataset.filter === "tasks");  // above the chart and above the table
@@ -437,6 +404,7 @@
   }
   const logoHTML = CHARTS.logoHTML;  // a model's logo on its white disc
   const HL = CHARTS.highlight(() => [svg, rsvg]);  // the organization / model highlighted in both charts
+  HL.models = HLM;
   const ORGS = CHARTS.orgsOf(D.models);  // legends list organizations in one order (the spec's model order)
   const orgsIn = items => { const ds = new Set(items.map(p => p.m.dev)); return ORGS.filter(o => ds.has(o.dev)); };
 
@@ -450,7 +418,10 @@
   const NARROW = matchMedia("(max-width: 760px)");
   function setDims() {
     if (NARROW.matches) { W = 440; H = 680; M = { l: 50, r: 16, t: 44, b: 54 }; FS = 1.25; }
-    else { W = 960; H = 620; M = { l: 64, r: 28, t: 40, b: 58 }; FS = 1; }
+    else {  // at the card's width (1 unit = 1 px from 960 to 1400 px): a wide window gets a wider plot, not larger type
+      const cw = Math.round((document.querySelector("#chart-card .chart-wrap") || {}).clientWidth || 960);
+      W = Math.max(960, Math.min(1400, cw)); H = 620; M = { l: 64, r: 28, t: 40, b: 58 }; FS = 1;
+    }
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     document.body.classList.toggle("narrow", NARROW.matches);
   }
@@ -484,18 +455,27 @@
     if (onx.length) kv.push("on=" + onx.map(encodeURIComponent).join(","));
     if (openRows.size) kv.push("open=" + [...openRows].map(encodeURIComponent).join(","));  // expanded rows (model|effort)
     if (AR.cat) kv.push("mcat=" + encodeURIComponent(AR.cat));
+    if (HLM.size) kv.push("hl=" + [...HLM].map(encodeURIComponent).join(","));
     SHARE.writeState(kv);  // the query string (?k=v&...); an in-page anchor stays after it
   }
 
+  // the small line under each chart: what is averaged, the effort rule, how many settings, the data date
+  function footnote(n) {
+    const what = isOverall() ? `Overall: ${state.ovTasks.size} benchmarks${ovPartial() ? " (your selection)" : ""}` : `${scopeLabel()} only`;
+    const eff = state.view === "best" ? "each model at its highest-scoring effort level" : "every effort level";
+    return `${what} · ${eff} · ${n} setting${n === 1 ? "" : "s"} shown · data as of ${D.updated}`;
+  }
   function render() {
     syncURL();
     if (typeof renderAll === "function" && document.getElementById("ar-cat").options.length) renderAll();  // All results shares Best / All and Configs
     setDims();
     renderRank();
     const xWhat = state.x === "cost" ? "cost per question" : "output tokens per question";
+    document.getElementById("chart-sub").textContent = `Higher and further left is better; the line joins the settings that no other beats on both score and ${state.x === "cost" ? "cost" : "output tokens"} (the Pareto frontier).`;
     document.getElementById("chart-card-title").textContent = `${scopeLabel()} score vs. ${xWhat}`;
     while (svg.lastChild && svg.lastChild.tagName !== "desc") svg.removeChild(svg.lastChild);
     const pts = points().map(p => ({ ...p, x: p.d[state.x], y: p.d.score }));
+    document.getElementById("chart-fn").textContent = footnote(pts.length);
     if (!pts.length) {
       el("text", { class: "axis-title", x: W / 2, y: H / 2, "text-anchor": "middle" }, svg).textContent = EMPTY_MSG;
       renderTable();
@@ -589,7 +569,8 @@
     // by score and LLM-jp's, in that order of priority (highest score first within each); the effort level follows
     // the name when the model has more than one point
     const TOP = pts.slice().sort((a, b) => b.y - a.y).slice(0, 5), byScore = (a, b) => b.y - a.y;
-    const named = [...new Set([...front.slice().sort(byScore), ...TOP, ...pts.filter(p => p.m.logo === "llmjp").sort(byScore)])];
+    const named = HLM.size ? pts.filter(p => HLM.has(p.m.key)).sort(byScore)
+      : [...new Set([...front.slice().sort(byScore), ...TOP, ...pts.filter(p => p.m.logo === "llmjp").sort(byScore)])];
     const lab = el("g", {}, svg);
     CHARTS.labels(lab, named.map(p => ({ x: p.cx, y: p.cy, r: 5.5, text: ptName(p), sub: byModel.get(p.m.key).length > 1 ? effLabel(p.m, p.effort) : "",
       cls: "mlabel" + (onFront.has(p) ? " pf" : ""), attrs: { "data-org": p.m.dev, "data-model": p.m.key, style: `font-size:${12 * FS}px` }, fs: 12 * FS })),
@@ -683,7 +664,8 @@
     // a single benchmark: its description under the title (Overall: the title alone, e.g. "Overall (25 benchmarks)")
     const sub = document.getElementById("rank-sub");
     const tk = state.subject.startsWith("t:") ? TASKS.find(x => x.key === state.subject.slice(2)) : null;
-    sub.textContent = (tk && tk.description) || "";
+    sub.textContent = (tk && tk.description) || (isOverall() ? `Mean % correct over the ${state.ovTasks.size} benchmarks of Overall; one bar per ${state.view === "best" ? "model" : "setting"}, highest first.` : "");
+    document.getElementById("rank-fn").textContent = footnote(n);
     rankMore.hidden = n <= RANK_TOP;
     rankMore.textContent = rankAll ? `Show the top ${RANK_TOP}` : `Show all ${n}`;
     rankMore.setAttribute("aria-expanded", String(rankAll));
@@ -796,7 +778,7 @@
   rscroll.addEventListener("scroll", rankEdges, { passive: true });
   { let raf = 0, lastW = 0;  // drawn at its box's width: redraw when that changes
     window.addEventListener("resize", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
-      const w = document.getElementById("rank-wrap").clientWidth; if (w && w !== lastW) { lastW = w; renderRank(); } }); }); }
+      const w = document.getElementById("rank-wrap").clientWidth; if (w && w !== lastW) { lastW = w; render(); } }); }); }
   // ---- table: the score chosen in its own pulldown (with its spread over repeats), cost and tokens on that task ----
   const thead = document.querySelector("#lb thead tr");
   const tScope = () => ({ ...SCOPES.find(s => s.key === state.subject), label: scopeLabel() });
@@ -933,6 +915,7 @@
   }
   const cardTag = p => p ? ` <span class="card-tag r${p.result === "⚠" ? "warn" : p.result === "✓" ? "ok" : "na"}" title="${esc(parityTitle(p))}">card ${p.card.toFixed(1)} ${PMARK[p.result] || ""}</span>` : "";
   function renderTable() {
+    document.getElementById("table-title").textContent = `${scopeLabel()} score: every model`;
     // attempts per benchmark (the most any configuration ran: AIME 2026 10, IFBench 5, the others 3)
     const attemptsOf = k => Math.max(0, ...D.models.flatMap(m => LEVELS(m).map(([, l]) => l)).map(lv => (lv.tasks[k] || {}).n_repeats || 0));
     const sk = state.subject.startsWith("t:") ? state.subject.slice(2) : null;
@@ -1000,6 +983,7 @@
     if (!v) continue;
     const val_ = decodeURIComponent(v);
     if (k === "models") { const keep = new Set(val_.split(",")); ALL_CFG.forEach(c => keep.has(c.split(":")[0]) ? state.cfg.add(c) : state.cfg.delete(c)); }
+    else if (k === "hl") val_.split(",").filter(x => D.models.some(m => m.key === x)).slice(0, 6).forEach(x => HLM.add(x));
     else if (k === "on") val_.split(",").filter(c => ALL_CFG.includes(c)).forEach(c => state.cfg.add(c));
     else if (k === "off") val_.split(",").forEach(c => state.cfg.delete(c));
     else if (k === "open") v.split(",").map(decodeURIComponent).filter(x => /^[^|]+\|[a-z0-9._-]+$/.test(x)).forEach(x => openRows.add(x));
@@ -1013,14 +997,15 @@
   if (!SCOPES.some(s => s.key === state.subject)) state.subject = SCOPES[0].key;
   syncSegs();
   cfgFilter.render();
+  hlPicker.render();
   renderTaskPanel();
   render();
 
   // section links; Share and Download graph (PNG / SVG) under the chart, Share under the tables (share.js)
   const xName = () => state.x === "cost" ? "cost per question (USD)" : "output tokens per question";
-  SHARE.bar(document.querySelector(".rank-foot"), { id: "leaderboard", name: "simple-evals-mm-ranking", svg: "rank", card: "rank-card",
+  SHARE.bar(document.getElementById("rank-fn"), { id: "leaderboard", name: "simple-evals-mm-ranking", svg: "rank", card: "rank-card",
     title: () => `${scopeLabel()} score` });
-  SHARE.bar(document.querySelector(".chart-foot"), { id: "chart", name: "simple-evals-mm-chart", svg: "chart", card: "chart-card",
+  SHARE.bar(document.getElementById("chart-fn"), { id: "chart", name: "simple-evals-mm-chart", svg: "chart", card: "chart-card",
     title: () => `${scopeLabel()} vs ${xName()}` });
   SHARE.bar(document.querySelector("#leaderboard .table-wrap"), { id: "lb" });
 
@@ -1100,20 +1085,7 @@
 })();
 SHARE.anchors();
 </script>
-<script>
-  // the section nav: the section in view is marked (aria-current)
-  (function () {
-    const links = [...document.querySelectorAll(".subnav a")], secs = links.map(a => document.getElementById(a.dataset.sec)).filter(Boolean);
-    let raf = 0;
-    const mark = () => { raf = 0; const y = 56 + 44 + 24; let cur = secs[0];
-      for (const s of secs) if (s.getBoundingClientRect().top <= y + 8) cur = s;
-      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1];
-      links.forEach(a => a.dataset.sec === cur.id ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current")); };
-    addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
-    addEventListener("load", mark); mark();
-  })();
-</script>
-<script src="theme.js?v=76bdd92875"></script>
+<script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {
     const btn = e.currentTarget, label = btn.querySelector("span");
