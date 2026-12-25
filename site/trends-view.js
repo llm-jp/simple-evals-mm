@@ -123,8 +123,8 @@
   function wrapText(t, n) { const out = []; let line = ""; for (const w of t.split(" ")) { if (line && (line + " " + w).length > n) { out.push(line); line = w; } else line = line ? line + " " + w : w; } if (line) out.push(line); return out; }
   function drawTime() {
     const svg = document.getElementById("c-time"); clear(svg);
-    document.getElementById("time-title").textContent = `${idxName()} by release date`;
-    document.getElementById("time-cap").textContent = `Each model at its best setting shown, with its 90% interval. Lines: the best so far among proprietary (solid) and among open-weight models (dashed); the bracket at the right end is the gap now. Named: the models that set a new best, and LLM-jp's. ${HIDE_NOTE}`;
+    document.getElementById("time-title").textContent = `${idxName()} vs. release date`;
+    document.getElementById("time-cap").innerHTML = CHARTS.eciSub(T, ik, "docs/?p=docs%2Fresults%2Fsem-eci.md#method");  // each model at its best setting
     const best = Object.values(S.filter(vis).reduce((a, s) => { if (s.released && (!a[s.model_key] || s.index > a[s.model_key].index)) a[s.model_key] = s; return a; }, {}));
     const fP = CHARTS.frontier(best.filter(isProp), s => Date.parse(s.released), s => s.index);
     const fO = CHARTS.frontier(best.filter(s => !isProp(s)), s => Date.parse(s.released), s => s.index);
@@ -148,7 +148,7 @@
     const d0 = new Date(t0); for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + step))
       el("text", {x: sx(d.getTime()), y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toISOString().slice(0, 7));
     const ay = nw ? 11 : 14;
-    el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, idxName());
+    el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "SEM-ECI");
     el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
     // the two running bests as step lines to the right edge, named at their right ends
     const xe = W - M.r, toXY = f => f.map(s => ({x: sx(Date.parse(s.released)), y: sy(s.index)})), pP = toXY(fP), pO = toXY(fO), avoid = [];

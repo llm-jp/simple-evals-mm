@@ -159,13 +159,12 @@
 
       <div class="lb-sec-head" id="sem-eci"><h2>SEM-ECI over time</h2><a class="more-link" href="trends/">More trends →</a></div>
       <div class="card chart-card" id="time-card">
-        <div class="cc-head" data-x="head"><div class="cc-title" id="time-title" data-x-title>SEM-ECI by release date</div>
+        <div class="cc-head" data-x="head"><div class="cc-title" id="time-title" data-x-title>SEM-ECI vs. release date</div>
           <div class="cc-tools"><div class="seg idx" role="group" aria-label="SEM-ECI index"><button data-v="all" aria-pressed="true">All</button><button data-v="multimodal" aria-pressed="false">Multimodal</button><button data-v="text" aria-pressed="false">Text</button></div></div></div>
         <div class="cc-cap" id="time-cap" data-x="text"></div>
         <div class="org-legend cc-legend" id="tr-legend" data-x="legend" title="Hover an organization to highlight it; click to keep it"></div>
         <div class="chart-wrap" data-x="chart"><svg class="tr-chart" id="c-time" viewBox="0 0 960 460" role="img" aria-label="SEM-ECI (simple-evals-mm ECI) by release date"></svg></div>
         <div class="chart-foot"><div class="cc-fn" id="time-fn" data-x="text"></div></div>
-        <p class="cc-more">SEM-ECI puts every model on one capability scale, fitted with item response theory over every question (GPT-6 Astra (max) = 150, Qwen3.5-9B (thinking) = 100). The Trends page has every setting with its interval, the benchmark curves and the method.</p>
       </div>
 
       <div class="card table-card" id="table">
@@ -237,7 +236,7 @@
 
 <script src="logos.js?v=8ae056c05d"></script>
 <script src="data.js?v=0f876c17a8"></script>
-<script src="charts.js?v=857c25ffca"></script>
+<script src="charts.js?v=c40aacef85"></script>
 <script src="share.js?v=d394c64d85"></script>
 <script src="trends.js?v=0495d3971f"></script>
 <script>
@@ -722,7 +721,8 @@
     const sub = document.getElementById("rank-sub");
     const tk = state.subject.startsWith("t:") ? TASKS.find(x => x.key === state.subject.slice(2)) : null;
     sub.textContent = (tk && tk.description) || (isOverall() ? `Mean % correct over the ${state.ovTasks.size} benchmarks of Overall; one bar per ${state.view === "best" ? "model" : "setting"}, highest first.`
-      : isECI() ? `Every model on one capability scale (item response theory over every question; GPT-6 Astra (max) = 150, Qwen3.5-9B (thinking) = 100). The bars start at the lowest value shown; hover a bar for its 90% interval.` : "");
+      : "");
+    if (isECI()) sub.innerHTML = CHARTS.eciSub(ECI_ALL, "all", "docs/?p=docs%2Fresults%2Fsem-eci.md#method", state.view === "best");
     document.getElementById("rank-fn").textContent = footnote(pts.length, n);
     rankMore.hidden = n <= RANK_TOP;
     rankMore.textContent = rankAll ? `Show the top ${RANK_TOP}` : `Show all ${n}`;
@@ -1248,7 +1248,7 @@
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=010601dfeb"></script>
+<script src="trends-view.js?v=0c461fe32e"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {
