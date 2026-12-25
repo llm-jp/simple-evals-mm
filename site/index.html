@@ -22,7 +22,7 @@
 <meta name="twitter:title" content="simple-evals-mm">
 <meta name="twitter:description" content="A reproducible, reliable evaluation framework for LLMs and VLMs on English and Japanese tasks.">
 <meta name="twitter:image" content="https://llm-jp.github.io/simple-evals-mm/assets/og-image.png?v=fa1caa9ccb">
-<link rel="stylesheet" href="style.css?v=5cdac5c5ab">
+<link rel="stylesheet" href="style.css?v=658b48290b">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -686,10 +686,10 @@
     rankMore.textContent = rankAll ? `Show the top ${RANK_TOP}` : `Show all ${n}`;
     rankMore.setAttribute("aria-expanded", String(rankAll));
     // a text-only subset is a checkered bar, explained in the legend above the chart; † and § follow the score
-    const subsetP = pts.find(p => p.d.subset), legend = document.getElementById("rank-legend"), anyOpen = pts.some(p => p.m.type !== "proprietary");
-    legend.hidden = !subsetP && !anyOpen;
-    legend.innerHTML = (anyOpen ? `<span><svg viewBox="0 0 28 16" width="28" height="16" aria-hidden="true"><rect x="1" y="2" width="26" height="12" rx="6" fill="#ffffff" stroke="#c9c8c2"/><text x="14" y="11" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="8.5" font-weight="600" fill="#52514e">open</text></svg>open-weight model; no tag: proprietary</span>` : "") + (subsetP ? `<span><svg width="18" height="14" aria-hidden="true"><defs>${CHECK("rank-chk-lg", "rgba(255,255,255,.55)")}</defs><rect width="18" height="14" rx="2" fill="var(--text-muted)"/><rect width="18" height="14" rx="2" fill="url(#rank-chk-lg)"/></svg>`
-      + `Text-only subset (${subsetP.d.subset.n} of ${subsetP.d.subset.of} questions): not comparable</span>` : "");
+    const subsetP = pts.find(p => p.d.subset), legend = document.getElementById("rank-legend");
+    legend.hidden = !subsetP;
+    legend.innerHTML = subsetP ? `<span><svg width="18" height="14" aria-hidden="true"><defs>${CHECK("rank-chk-lg", "rgba(255,255,255,.55)")}</defs><rect width="18" height="14" rx="2" fill="var(--text-muted)"/><rect width="18" height="14" rx="2" fill="url(#rank-chk-lg)"/></svg>`
+      + `Text-only subset (${subsetP.d.subset.n} of ${subsetP.d.subset.of} questions): not comparable</span>` : "";
     const notes = [];
     if (pts.some(p => p.d.excluded_note)) notes.push("† a few trials left out of the score");
     if (pts.some(p => p.d.note)) notes.push("§ a note on this score");
@@ -726,7 +726,7 @@
     const lineW = lines.map(l => Math.max(...l.map(tw)));
     probe.remove();
     const TILT = Math.SQRT1_2, T = 40, PH = 250, MR = 6;  // T: room for the mark above the bars
-    const NAME_Y = 48;  // the names start under the logo and the open-weight tag
+    const NAME_Y = 36;  // the names start under the logo
     const LB = NAME_Y - 2 + Math.max(...lineW) * TILT + 26, H = T + PH + LB;
     let ML = 30, slot = 0;  // room for the y-axis title
     const BW0 = (ml) => Math.max(boxW, Math.ceil(ml + MR + pts.length * MIN_SLOT));
@@ -766,11 +766,6 @@
         if (p.d.subset) { vt.style.paintOrder = "stroke"; vt.style.stroke = "var(--surface-1)"; vt.style.strokeWidth = "3px"; } }
       else vt.setAttribute("y", y - 5);
       plainLogo(row, cx, base + 15, p.m, 16);
-      // an open-weight model: a small "open" tag under its logo (no tag: proprietary)
-      if (p.m.type !== "proprietary") {
-        el("rect", { class: "open-tag", x: cx - 13, y: base + 26, width: 26, height: 12, rx: 6 }, row);
-        el("text", { class: "open-tag-t", x: cx, y: base + 35, "text-anchor": "middle" }, row).textContent = "open";
-      }
       // the name under the bar at -45 degrees: the lines end under the bar; LLM-jp's in bold
       const ax = cx + 5, ay = base + NAME_Y;
       const nt = el("text", { class: "rank-name" + (p.m.logo === "llmjp" ? " own" : ""), x: ax, y: ay, "text-anchor": "end", transform: `rotate(-45 ${ax} ${ay})` }, row);

@@ -696,7 +696,5 @@ table.ar th.ar-task a:hover { text-decoration: underline; }
 #chart .pf-line { fill: none; stroke: var(--frontier); stroke-width: 1.6; stroke-linejoin: round; opacity: 0.75; pointer-events: none; }
 #chart .pf-label { fill: var(--text-secondary); font-size: 11.5px; font-weight: 600; font-style: italic; }
 #chart .mlabel.pf { fill: var(--text-secondary); }
-/* the ranking: an open-weight model's small "open" tag under its logo; LLM-jp's names in bold */
-#rank .open-tag { fill: var(--surface-1); stroke: #c9c8c2; stroke-width: 1; }
-#rank .open-tag-t { fill: var(--text-secondary); font-size: 8.5px; font-weight: 600; letter-spacing: .02em; }
+/* the ranking: LLM-jp's names in bold */
 #rank .rank-name.own { fill: var(--text-primary); font-weight: 700; }

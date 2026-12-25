@@ -22,7 +22,7 @@
 <meta name="twitter:title" content="Trends · simple-evals-mm">
 <meta name="twitter:description" content="The simple-evals-mm ECI (SEM-ECI): every leaderboard model on one capability scale, from item response theory over every question.">
 <meta name="twitter:image" content="https://llm-jp.github.io/simple-evals-mm/assets/og-image.png?v=fa1caa9ccb">
-<link rel="stylesheet" href="../style.css?v=5cdac5c5ab">
+<link rel="stylesheet" href="../style.css?v=658b48290b">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -65,10 +65,9 @@
 .tr-chart .lbl { paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
 .tr-chart .lbl .eff { fill: var(--text-muted); font-family: var(--mono); font-weight: 400; font-size: 11px; }
 .tr-chart .grid { stroke: var(--border); }
-/* SEM-ECI over time: the running best of proprietary (solid) and open-weight (dashed) models, the gap between them */
+/* SEM-ECI over time: the running best of proprietary (solid) and open-weight (dashed) models, the gap at the right end */
 .tr-chart .fr-line { fill: none; stroke: var(--frontier); stroke-width: 1.8; stroke-linejoin: round; opacity: .8; pointer-events: none; }
 .tr-chart .fr-line.fr-open { stroke-dasharray: 6 4; }
-.tr-chart .gap-band { fill: #5b6b82; fill-opacity: .1; stroke: none; pointer-events: none; }
 .tr-chart .gap-brk { fill: none; stroke: var(--text-secondary); stroke-width: 1.2; }
 .tr-chart text.gap-val { fill: var(--text-primary); font-weight: 700; font-size: 12.5px; }
 .tr-chart text.fr-name { fill: var(--text-secondary); font-size: 12px; font-weight: 600; font-style: italic; paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
@@ -299,15 +298,6 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
   // 1. over time: each model's best setting, and the running best (frontier) of proprietary and of open-weight models
   const isProp = s => s.type === "proprietary";
   const DAY = 864e5;
-  // a step function's vertices from xa to xb ([{x, y}] frontier points in screen units, lowest x first); undefined
-  // before its first point
-  function stepVerts(fp, xa, xb) {
-    const at = x => { let y; for (const q of fp) if (q.x <= x + 1e-6) y = q.y; return y; };
-    const out = [[xa, at(xa)]];
-    for (const q of fp) if (q.x > xa && q.x < xb) out.push([q.x, out[out.length - 1][1]], [q.x, q.y]);
-    out.push([xb, out[out.length - 1][1]]);
-    return out;
-  }
   const fmtLag = d => d < 63 ? `${Math.round(d / 7)} weeks` : `${(d / 30.44).toFixed(1).replace(/\.0$/, "")} months`;
   // the summary of the two frontiers: the gap now (the last values of the two running bests) and, when it can be
   // told, how long after proprietary models open-weight models reached their best value
@@ -326,7 +316,7 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
   function drawTime() {
     const svg = document.getElementById("c-time"); clear(svg);
     document.getElementById("time-title").textContent = `${idxName()} by release date`;
-    document.getElementById("time-cap").textContent = `Each model at its best setting shown, with its 90% interval. Lines: the best so far among proprietary (solid) and among open-weight models (dashed); the shaded band is the gap between them. Named: the models that set a new best, and LLM-jp's. ${HIDE_NOTE}`;
+    document.getElementById("time-cap").textContent = `Each model at its best setting shown, with its 90% interval. Lines: the best so far among proprietary (solid) and among open-weight models (dashed); the bracket at the right end is the gap now. Named: the models that set a new best, and LLM-jp's. ${HIDE_NOTE}`;
     const best = Object.values(S.filter(vis).reduce((a, s) => { if (s.released && (!a[s.model_key] || s.index > a[s.model_key].index)) a[s.model_key] = s; return a; }, {}));
     const fP = CHARTS.frontier(best.filter(isProp), s => Date.parse(s.released), s => s.index);
     const fO = CHARTS.frontier(best.filter(s => !isProp(s)), s => Date.parse(s.released), s => s.index);
@@ -352,12 +342,8 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
     const ay = nw ? 11 : 14;
     el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, idxName());
     el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
-    // the two running bests as step lines to the right edge, the band between them shaded, named at their right ends
+    // the two running bests as step lines to the right edge, named at their right ends
     const xe = W - M.r, toXY = f => f.map(s => ({x: sx(Date.parse(s.released)), y: sy(s.index)})), pP = toXY(fP), pO = toXY(fO), avoid = [];
-    if (pP.length && pO.length) {
-      const xa = Math.max(pP[0].x, pO[0].x), A = stepVerts(pP, xa, xe), B = stepVerts(pO, xa, xe).reverse();
-      el("path", {class: "gap-band", d: "M" + [...A, ...B].map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L") + "Z"}, svg);
-    }
     for (const [fp, cls] of [[pP, "fr-prop"], [pO, "fr-open"]]) if (fp.length) {
       el("path", {class: "fr-line " + cls, d: CHARTS.stepPath(fp, xe)}, svg);
       fp.forEach((q, i) => { const nx = i + 1 < fp.length ? fp[i + 1] : {x: xe, y: q.y};

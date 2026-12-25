@@ -18,10 +18,10 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 - Removed: the Analysis page (`site/analysis.html`) and `sem site analysis`.
 - Site: the charts state their conclusion. The cost (or output tokens) vs score chart draws the Pareto frontier (the
   settings shown that no other beats with a score as high for a cost as low) as a step line, and names only the
-  frontier's settings, the top 5 and LLM-jp's (the others on hover). Trends' SEM-ECI by release date draws the running best of proprietary and of open-weight models, shades the
-  gap between them and states it in the chart (with the delay in months when it can be told); it names the models
-  that set a new best and LLM-jp's. The ranking marks open-weight models with a small "open" tag and puts LLM-jp's
-  names in bold.
+  frontier's settings, the top 5 and LLM-jp's (the others on hover). Trends' SEM-ECI by release date draws the running
+  best of proprietary and of open-weight models as two step lines, marks the gap between them at the right end and
+  states it in the chart (with the delay when it can be told); it names the models that set a new best and LLM-jp's.
+  The ranking puts LLM-jp's names in bold.
 - Site: the "simple-evals-mm · CC BY 4.0" mark is drawn inside each chart (top right), not next to the card title, so
   titles keep the whole width on phones; the ranking chart has no organization legend (the logos under the bars say it).
 - Site: the ranking and cost-versus-score charts drop their caption lines and the list of Overall's benchmarks; the
