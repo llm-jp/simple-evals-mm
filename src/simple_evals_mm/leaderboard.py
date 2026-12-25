@@ -210,6 +210,9 @@ def load_spec(path: str) -> dict:
             unknown = sorted(set(nt) - set(tasks))
             if unknown:
                 raise SpecError(f"{path}: {m['key']} ({s['label']}): notes datasets not in `tasks`: {unknown}")
+    for m in spec.get("models") or []:  # `superseded_by`: a newer version of the model (the site hides this one by default)
+        if "superseded_by" in m and (m["superseded_by"] not in keys or m["superseded_by"] == m["key"]):
+            raise SpecError(f"{path}: {m['key']}: superseded_by must name another model key: {m['superseded_by']!r}")
     for b in spec.get("benchmarks") or []:
         missing = sorted(set(b.get("tasks") or []) - set(tasks))
         if missing:
@@ -762,7 +765,8 @@ def build(spec_path: str, jobs_dir: str | None = None, repo: str | None = None, 
         if not levels:
             report["warnings"].append(f"{m['key']}: nothing to show")
             continue
-        row = {k: m[k] for k in ("key", "name", "dev", "type", "text_only", "note", "params", "released") if k in m}
+        row = {k: m[k] for k in ("key", "name", "dev", "type", "text_only", "note", "params", "released",
+                                   "superseded_by") if k in m}
         # params_b: the total as a number (the "<= 100B" preset and the filter's size tag)
         params_b = float(m["params"]["total"]) if m.get("params") else None
         row.update(logo=m.get("logo"), params_b=params_b,
@@ -927,7 +931,8 @@ def _version_urls(html: str, site_dir: str, names: tuple[str, ...], page_dir: st
     return html
 
 
-OG_PAGES = ("index.html", "changelog.html", "explore/index.html", "trends/index.html", "docs/index.html")
+OG_PAGES = ("index.html", "changelog.html", "explore/index.html", "trends/index.html", "docs/index.html",
+            "parity/index.html", "about/index.html")
 
 
 # the pages whose local scripts and styles stamp_assets versions, with those files (relative to the site root)
@@ -935,7 +940,9 @@ STAMPED = {"changelog.html": ("style.css", "changelog.js", "theme.js"),
           "index.html": ("style.css", "logos.js", "data.js", "charts.js", "share.js", "theme.js"),
           "trends/index.html": ("style.css", "logos.js", "charts.js", "data.js", "trends.js", "share.js", "theme.js"),
           "explore/index.html": ("style.css", "explore/source.js", "data.js", "theme.js"),
-          "docs/index.html": ("style.css", "theme.js")}
+          "docs/index.html": ("style.css", "theme.js"),
+          "parity/index.html": ("style.css", "logos.js", "data.js", "charts.js", "share.js", "theme.js"),
+          "about/index.html": ("style.css", "share.js", "theme.js")}
 
 
 def stamp_assets(site_dir: str) -> None:

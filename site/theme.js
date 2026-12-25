@@ -36,5 +36,5 @@ try { localStorage.removeItem("theme"); } catch (e) {}
   h.querySelectorAll("nav.links a").forEach(a => a.addEventListener("click", () => set(false)));
   document.addEventListener("click", e => { if (!h.contains(e.target)) set(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && h.classList.contains("menu-open")) { set(false); btn.focus(); } });
-  matchMedia("(max-width: 600px)").addEventListener("change", () => set(false));
+  matchMedia("(max-width: 860px)").addEventListener("change", () => set(false));
 })();

@@ -272,6 +272,28 @@ def test_refusal_served_without_manifest_selection_and_spec(lb):
     assert "job effort None is not the setting's effort high" in reasons["a"] and "not found" in reasons["b"]
 
 
+def test_superseded_by_is_checked_and_carried_to_the_page(lb):
+    """A model's `superseded_by` (a newer version; the Leaderboard pages hide the older one by default) must name
+    another model row, and reaches data.js."""
+    _clean(lb)
+    p = lb["spec"]([{"label": "a", "job": "j"}])
+    with open(p) as f:
+        doc = json.load(f)
+    doc["models"].append({**doc["models"][0], "key": "m2", "name": "Model 2"})
+    doc["models"][0]["superseded_by"] = "m2"
+    with open(p, "w") as f:
+        json.dump(doc, f)
+    data, _ = lb["build"](p)
+    rows = {m["key"]: m for m in data["models"]}
+    assert rows["m"]["superseded_by"] == "m2" and "superseded_by" not in rows["m2"]
+    for bad in ("nope", "m"):
+        doc["models"][0]["superseded_by"] = bad
+        with open(p, "w") as f:
+            json.dump(doc, f)
+        with pytest.raises(leaderboard.SpecError, match="superseded_by must name another model key"):
+            leaderboard.load_spec(p)
+
+
 def test_allow_refs_accepts_a_recorded_ref(lb):
     st = _clean(lb)
     _edit_json(os.path.join(st.dir, "lock.json"), lambda d: d["datasets"]["arith"].update(data_lock="none"))
@@ -402,8 +424,10 @@ def test_data_js_has_the_keys_the_page_reads(lb):
     check("j", job, text=panel)
     check("c", cell, text=panel)
     check("p", cell["prov"], text=panel)
+    with open(os.path.join(SITE, "parity", "index.html"), encoding="utf-8") as f:  # the Parity page
+        parity_page = f.read()
     parity_js = script[script.index("function parityTitle"):script.index("function renderTable")] \
-        + script[script.index("// Parity with model cards"):]
+        + parity_page[parity_page.index("// Parity with model cards"):]
     optional_p = {"diff", "tol", "reason", "submetric", "ours", "card_name", "note", "link"}  # absent when not applicable
     check("p", set(cell["parity"]) | optional_p, text=parity_js)
     check("ep", job["endpoint"], text=panel)

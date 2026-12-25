@@ -122,11 +122,14 @@
   // ([data-filter="cfg"]) shows the one selection `sel` (a Set of "model key:level id", changed in place); `models`
   // (data.js models) are listed in the given order; `onChange(wrap)` after a change. Returns { render }
   const CHEV = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-left:2px" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
-  function cfgFilter(wraps, models, sel, onChange) {
+  // opts.latest: models with `superseded_by` (an older version of another row) are left out of the default selection
+  // (`latestCfgs`), the "Latest" preset and the type / size presets; "All" and a tick still show them
+  function cfgFilter(wraps, models, sel, onChange, opts = {}) {
+    const older = m => !!(opts.latest && m.superseded_by);
     const cfgs = m => levels(m).slice().reverse().map(([c, l]) => [c, l.label]);  // the highest first
     const all = models.flatMap(m => cfgs(m).map(([c]) => m.key + ":" + c)), on = (m, c) => sel.has(m.key + ":" + c);
     const list = models.map(m => `<div class="mrow" data-k="${esc(m.key)}">
-        <label class="head"><input type="checkbox">${logoHTML(m)}<span>${esc(m.name)}</span>${m.params_b != null ? `<span class="psize" title="total parameters">${m.params_b >= 1000 ? (m.params_b / 1000).toFixed(1) + "T" : Math.round(m.params_b) + "B"}</span>` : ""}<span class="cnt"></span></label>
+        <label class="head"><input type="checkbox">${logoHTML(m)}<span>${esc(m.name)}</span>${older(m) ? `<span class="older" title="superseded by ${esc((models.find(x => x.key === m.superseded_by) || {}).name || m.superseded_by)}">older version</span>` : ""}${m.params_b != null ? `<span class="psize" title="total parameters">${m.params_b >= 1000 ? (m.params_b / 1000).toFixed(1) + "T" : Math.round(m.params_b) + "B"}</span>` : ""}<span class="cnt"></span></label>
         <div class="chips">${cfgs(m).map(([c, lab]) => `<button class="chip" data-c="${esc(c)}">${esc(lab)}</button>`).join("")}</div>
       </div>`).join("");
     const byKey = k => models.find(x => x.key === k);
@@ -144,9 +147,10 @@
     }
     for (const w of wraps) {
       w.innerHTML = `<button class="filter-btn" aria-expanded="false">Configs ${CHEV}</button><div class="panel" hidden><div class="presets">`
+        + (opts.latest ? `<button data-preset="latest" title="Every model except older versions of a model shown">Latest</button>` : "")
         + `<button data-preset="all">All</button><button data-preset="proprietary">Proprietary</button><button data-preset="open">Open-weight</button>`
         + `<button data-preset="small" title="Open-weight models with at most 100B total parameters">&le; 100B</button><button data-preset="none">None</button>`
-        + `</div><div class="model-list">${list}</div></div>`;
+        + `</div>${opts.latest && models.some(older) ? `<p class="panel-note">Older versions hidden by default; tick one to show it.</p>` : ""}<div class="model-list">${list}</div></div>`;
       const done = () => { render(); onChange(w); };
       w.querySelector(".model-list").addEventListener("change", e => {
         const row = e.target.closest(".mrow"); if (!row) return;
@@ -162,7 +166,7 @@
       });
       w.querySelector(".presets").addEventListener("click", e => {
         const pr = e.target.dataset.preset; if (!pr) return;
-        const keep = m => pr === "all" || m.type === pr || (pr === "small" && m.params_b != null && m.params_b <= 100);
+        const keep = m => pr === "all" || (!older(m) && (pr === "latest" || m.type === pr || (pr === "small" && m.params_b != null && m.params_b <= 100)));
         sel.clear(); models.filter(keep).forEach(m => cfgs(m).forEach(([c]) => sel.add(m.key + ":" + c)));
         done();
       });
@@ -197,5 +201,7 @@
     + (fp.length && xEnd != null ? `H${xEnd.toFixed(1)}` : "");
   // the organizations of a list of items ({dev, logo} or {m: {dev, logo}}), first appearance first
   const orgsOf = items => { const out = []; for (const it of items) { const o = it.m || it; if (!out.some(x => x.dev === o.dev)) out.push({ dev: o.dev, logo: o.logo }); } return out; };
-  window.CHARTS = { ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, mark, frontier, stepPath };
+  // the default Configs selection with opts.latest: every effort level of every model without `superseded_by`
+  const latestCfgs = models => models.filter(m => !m.superseded_by).flatMap(m => levels(m).map(([c]) => m.key + ":" + c));
+  window.CHARTS = { ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, mark, frontier, stepPath };
 })();

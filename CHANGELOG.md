@@ -16,6 +16,20 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   a benchmark counts once `min_settings` settings have it. The anchors still fix SEM-ECI's scale at 150 and 100; an
   anchor's capability is fitted on the benchmarks it has.
 - Removed: the Analysis page (`site/analysis.html`) and `sem site analysis`.
+- Leaderboard spec: a model row's `superseded_by: <model key>` marks an older version of another row. The Leaderboard
+  pages leave it out of the default Configs selection (a tick or the All preset shows it; shared links keep it with
+  `on=`); Trends and Parity show every model. Set for DeepSeek-V4.1-Flash-1017 (-> 1214) and Muse Glimmer 30B (-> 1.5
+  30B). The unreleased LLM-jp-4.1-VL 9B SFT row is removed from the site (and hidden in Explore); SEM-ECI is refitted.
+- Site: a redesign. The home page opens with what it shows ("LLM & VLM Leaderboard": text and vision models on the
+  non-agentic benchmarks in English and Japanese, the benchmark count from the data, the model count and the update
+  date; the page title and link previews say the same) instead of a second "simple-evals-mm" title, and a
+  sticky section nav (Ranking, Cost & tokens, Table, All results, Citation) follows it. "About simple-evals-mm" and
+  "Parity with model cards" move to their own pages (`about/`, `parity/`, in the top nav; old `#about`, `#parity` and
+  `#pn-<n>` links redirect there). Every page shares one header (Leaderboard, Trends, Explore, Parity, Docs, About,
+  GitHub), one footer, a serif heading face (Source Serif 4 Display, self-hosted under `site/assets/fonts/` with its
+  OFL licence) on one type scale, 8px spacing, lighter card and table lines, segmented controls as a tray with the
+  chosen option raised, and one height for every control. Tables get a light bar under each score; the leaderboard
+  table's header stays in view on wide screens. Organization logos now load on the pages in a subdirectory too.
 - Site: the charts state their conclusion. The cost (or output tokens) vs score chart draws the Pareto frontier (the
   settings shown that no other beats with a score as high for a cost as low) as a step line, and names only the
   frontier's settings, the top 5 and LLM-jp's (the others on hover). Trends' SEM-ECI by release date draws the running
@@ -146,9 +160,6 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 - Preset for `deepseek-ai/DeepSeek-V4.1-Flash-1214` (served: sglang / vllm / hf), family `deepseek-v4` (efforts
   low / high / max) with the card's temperature 1.0 and top_p 1.0; serving notes (SGLang with deepseek-recipe, FP4
   experts on Hopper) in [Local models](docs/models/local-models.md).
-- Site: LLM-jp-4.1-VL 9B SFT (high) gains its 17 newer datasets (MuirBench, SimpleVQA, WorldVQA, MDPBench, GDP.pdf,
-  Global-MMLU-Lite, SciCode-Verified, MultiChallenge, Apex 2025, ArXivMath, AA-Omniscience, AA-LCR, LongBench v2,
-  GraphWalks, OpenAI-MRCR, BrokenArXiv, StrongREJECT).
 - Site: Thinking Machines Lab logo (the Inkling mark) for Inkling 2 Mini.
 - Preset for `allenai/Molmo3-8B` (served; family `molmo3`: greedy as the card and its generation config, no effort
   control), on vLLM 0.26.0 + vllm-omni 0.26.0 with Ai2's molmo3-vllm plugin as the new serving patch `molmo3_vllm`
@@ -201,8 +212,7 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   the fit and of the breadth gate). `sem site analysis` compares a row's lowest and highest settings.
 - Site: JDocQA-Refined, JGraphQA-Refined and MMMU (val) are off the leaderboard (not in the table, Overall, SEM-ECI or
   the Explore data; the models added since 2026-11-21 did not run them), so every Overall and SEM-ECI value changes
-  and Qwen4-35B-A3B and Inkling 2 Mini now have an Overall. New row LLM-jp-4.1-VL 9B SFT (low, medium and high,
-  SEM-ECI from high only; high's newer datasets follow), LLM-jp-4.1 8B and 33B thinking shown at effort high instead
+  and Qwen4-35B-A3B and Inkling 2 Mini now have an Overall. LLM-jp-4.1 8B and 33B thinking shown at effort high instead
   of medium, Gemma 4 12B's MDPBench, and Inkling 2 Mini's MDPBench marked † (46 of 8,160 trials left out: 43 crash
   the server on every retry, 3 are cut off). MathVision and IFBench cells are the in-place regrades (#277, #278).
 - Site: new row Qwen4-35B-A3B (xhigh, self-served; JDocQA, MMMU and JGraphQA not run, so no Overall), Gemma 4 12B's
@@ -216,9 +226,8 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   attempt unscored and stopped the job's verification. Scores of pages that ran before are unchanged; a job that
   crashed there is verified with `sem job regrade -d mdpbench` (and its other unverified datasets with `sem job
   regrade`).
-- Model preset for `llm-jp/llm-jp-4.1-vl-9b-sft` (served; family `llm-jp-4.1-vl`): Harmony effort low / medium / high
-  (default medium), the fixed `Current date` of the 4.1 models, sampling temperature 1.0, top-p 0.97 (maintainer's
-  choice; the family itself is greedy for checkpoints in development). `sem serve hf` picks the LLM-jp-VL backend for
+- Model preset family `llm-jp-4.1-vl` (served LLM-jp-4.1-VL checkpoints): Harmony effort low / medium / high
+  (default medium), the fixed `Current date` of the 4.1 models, greedy. `sem serve hf` picks the LLM-jp-VL backend for
   `llm-jp/llm-jp-4.1-vl*` ids.
 - Presets for Qwen4-35B-A3B: the `qwen4` family for `sglang/` / `vllm/` / `hf/Qwen/Qwen4-35B-A3B` (effort through the
   encoder's `reasoning_effort`: `off` / `low` / `high` / `xhigh`, default `high` as on the card; `preserve_thinking`
