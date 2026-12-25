@@ -49,7 +49,7 @@ bash scripts/release_check.sh                                                   
 - `compare.py`: `sem jobs compare` (per-dataset comparability: tasks, resolved settings, prompts actually sent,
   golden request bodies / rewards, judge) and `sem datasets diff`; used by `sem site build`.
 - Reports (read finished jobs, only the CLI imports them; `provenance.REPORTS`): `leaderboard.py` (`sem site build`),
-  `results.py`, `analysis.py`, `capability.py`, `parity.py`, `quality.py`, `publish.py`, `watch.py`, `estimate.py`,
+  `results.py`, `capability.py`, `parity.py`, `quality.py`, `publish.py`, `watch.py`, `estimate.py`,
   `harbor_export.py`, `compare.py`.
 - `models.py` core types (Task, Message, Response, VerifierResult, TrialResult), `atif.py` trajectories,
   `errors.py` the error policy (failure cause -> retry? counted?), `metrics.py` aggregation.
