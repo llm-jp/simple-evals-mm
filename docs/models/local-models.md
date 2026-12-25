@@ -279,6 +279,39 @@ temperature 1.0, top_p 0.95 and top_k 64. The template writes `Current date: <to
 `current_date` is given; the preset sends the fixed date of the LLM-jp-4.1 models (`2026-10-01`), so a job resumed on
 another day sends the same prompt.
 
+### Mistral 5 Flash Preview
+
+Mistral's NemoChonk-Flash-422B-A24B-Preview ("Mistral 5 Flash", 422B in total, 24B active; text and image input;
+1M tokens of context) is a Mistral-format checkpoint (`params.json`, `tekken.json`; the routed experts MXFP4, about
+258 GB). vLLM 0.36.0 does not have it; vLLM's main branch does since PR #75326. Install the nightly wheel of a main
+commit, pinned, in its own venv:
+
+```bash
+V=/path/to/vllm-mistral5-venv
+REV=38360287b4a048aad89c34e0d4056582662b9b52
+uv venv $V --python 3.12 && uv pip install --python $V/bin/python \
+    "vllm==0.36.0rc1.dev866+g38360287b" \
+    --extra-index-url https://wheels.vllm.ai/$REV \
+    --extra-index-url https://download.pytorch.org/whl/cu132 \
+    --index-strategy unsafe-best-match --prerelease=allow
+```
+
+The card's command serves it with `--tokenizer-mode mistral`: `mistral_common` renders the prompt from `tekken.json`
+(there is no Jinja template), so `sem serve` passes no `--chat-template` and records `tekken.json`'s sha256 and the
+`mistral_common` version in its place; vLLM then refuses `chat_template_kwargs` in a request, and the preset sends
+none. One replica needs four H200, so one node serves two:
+
+```bash
+sem serve vllm mistralai/NemoChonk-Flash-422B-A24B-Preview \
+    --engine-venv /path/to/vllm-mistral5-venv --dp 2 --tp 4 \
+    --manifest jobs/_servers/mistral5flash.json -- --tokenizer-mode mistral \
+    --config-format mistral --load-format mistral --reasoning-parser mistral
+```
+
+The efforts are the request's `reasoning_effort`: `low`, `high` (the card's default) and `max`; thinking cannot be
+turned off. The preset sends the card's sampling: temperature 1.0, top_p 1.0 and min_p 0.005. The card's MTP
+speculative decoding is not used.
+
 ## On a cluster
 
 Serve and run in the same batch job, so the server stops with it. `pbs/run_eval.sh` is a PBS example: it starts
