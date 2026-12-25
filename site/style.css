@@ -708,3 +708,22 @@ table.ar sup.subset { color: inherit; }
 table.ar th.ar-task a { color: inherit; text-decoration: none; }
 table.ar th.ar-task a:hover { text-decoration: underline; }
 
+
+/* ranking (bars) above the leaderboard chart: drawn at the box's pixel width, so sizes here are pixels */
+.rank-card { margin-bottom: 16px; }
+.rank-head { margin: 0 0 8px; }
+.rank-title { font-size: 18px; font-weight: 650; color: var(--text-primary); }
+.rank-cap { font-size: 13.5px; color: var(--text-muted); margin-top: 2px; }
+#rank .rank-name { fill: var(--text-primary); font-size: 12.5px; font-weight: 600; }
+#rank .rank-eff { fill: var(--text-muted); font-size: 11.5px; font-weight: 400; }
+#rank .rank-val { fill: var(--text-primary); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#rank .rank-no { fill: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#rank .rank-row { cursor: pointer; outline: none; }
+#rank .rank-hit { fill: transparent; stroke: none; }
+#rank .rank-row:hover .rank-hit { fill: var(--surface-2); }
+#rank .rank-row:focus-visible .rank-hit { fill: var(--surface-2); stroke: var(--text-secondary); stroke-width: 1.5; }
+.rank-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; }
+.rank-more { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); font: inherit; font-size: 13.5px; padding: 4px 12px; border-radius: 8px; cursor: pointer; }
+.rank-more:hover { background: var(--surface-2); border-color: var(--text-muted); }
+.rank-note { font-size: 13px; color: var(--text-muted); }
+.narrow #rank .axis text { font-size: 12px; }  /* the ranking is drawn in pixels: no phone enlargement */

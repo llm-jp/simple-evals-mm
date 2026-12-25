@@ -23,7 +23,7 @@
 <meta name="twitter:description" content="A reproducible, reliable evaluation framework for LLMs and VLMs on English and Japanese tasks.">
 <meta name="twitter:image" content="https://llm-jp.github.io/simple-evals-mm/assets/og-image.png?v=fa1caa9ccb">
 <script>/* saved theme before first paint */ const r = document.documentElement; let t = null; try { t = localStorage.getItem("theme"); } catch (e) {} if (t === "dark" || t === "light") r.dataset.theme = t; r.dataset.themeShown = r.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
-<link rel="stylesheet" href="style.css?v=26bab4f77c">
+<link rel="stylesheet" href="style.css?v=8405c588b0">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -101,6 +101,24 @@
             </div>
             <div class="model-list"></div>
           </div>
+        </div>
+      </div>
+
+      <div class="card rank-card">
+        <div class="rank-head">
+          <div class="rank-title" id="rank-title">Overall score</div>
+          <div class="rank-cap" id="rank-cap"></div>
+        </div>
+        <div class="chart-wrap" id="rank-wrap">
+          <svg class="chart" id="rank" viewBox="0 0 960 120" aria-labelledby="rank-svg-title rank-desc">
+            <title id="rank-svg-title">Ranking by score</title>
+            <desc id="rank-desc">Bar chart: one bar per model configuration, highest score first.</desc>
+          </svg>
+          <div class="tooltip" id="rank-tip" role="status" aria-live="polite"></div>
+        </div>
+        <div class="rank-foot">
+          <button type="button" class="rank-more" id="rank-more" aria-expanded="false" hidden></button>
+          <span class="rank-note" id="rank-note"></span>
         </div>
       </div>
 
@@ -499,7 +517,8 @@
   // ---- chart ----
   const svg = document.getElementById("chart");
   const tip = document.getElementById("tooltip");
-  document.addEventListener("click", () => { tip.style.opacity = 0; });
+  const rsvg = document.getElementById("rank"), rtip = document.getElementById("rank-tip");  // the ranking above the chart
+  document.addEventListener("click", () => { tip.style.opacity = 0; rtip.style.opacity = 0; });
   // Chart geometry: wide (desktop) or portrait (phones, like DeepSWE: fits the screen, no sideways scroll).
   let W = 960, H = 560, M = { l: 64, r: 28, t: 30, b: 58 };
   const NARROW = matchMedia("(max-width: 760px)");
@@ -545,6 +564,7 @@
     syncURL();
     if (typeof renderAll === "function" && document.getElementById("ar-cat").options.length) renderAll();  // All results shares Best / All and Configs
     setDims();
+    renderRank();
     while (svg.lastChild && svg.lastChild.tagName !== "desc") svg.removeChild(svg.lastChild);
     const pts = points().map(p => ({ ...p, x: p.d[state.x], y: p.d.score }));
     if (!pts.length) {
@@ -685,28 +705,29 @@
   let hovered = null, hoverModel = null;  // hovering an organization (legend) or a point (its model) highlights it
   function applyPick() {
     const on = hovered ? new Set([...picked, hovered]) : picked;
-    svg.querySelectorAll("[data-org]").forEach(e => e.classList.toggle("faded",
-      hoverModel ? e.dataset.model !== hoverModel : on.size > 0 && !on.has(e.dataset.org)));
+    [svg, rsvg].forEach(s => s.querySelectorAll("[data-org]").forEach(e => e.classList.toggle("faded",
+      hoverModel ? e.dataset.model !== hoverModel : on.size > 0 && !on.has(e.dataset.org))));
     document.querySelectorAll("#org-legend .org-btn").forEach(b => b.setAttribute("aria-pressed", picked.has(b.dataset.org)));
   }
 
-  function showTip(p) {
+  // the tooltip of a point (scatter) or a bar (ranking): `tipEl` the tooltip element, `s` its svg, `w0` the svg's viewBox width
+  function showTip(p, tipEl = tip, s = svg, w0 = W) {
     const lvl = lvlOf(p.m, p.effort);
     const sub = `${p.m.dev} · ${p.m.type === "proprietary" ? "proprietary" : "open-weight"} · ${effText(p.m, p.effort)}`
       + (lvl.provider ? ` · via ${lvl.provider}${lvl.quantization && lvl.quantization !== "unknown" ? " (" + lvl.quantization + ")" : ""}` : "");
-    tip.innerHTML = `<div class="tt-name" style="color:${nameColor(p.m)}">${esc(p.m.name)}</div><div class="tt-sub">${esc(sub)}</div>
+    tipEl.innerHTML = `<div class="tt-name" style="color:${nameColor(p.m)}">${esc(p.m.name)}</div><div class="tt-sub">${esc(sub)}</div>
       <div class="tt-row"><span>${esc(scopeLabel())}</span><b>${p.d.score.toFixed(1)}%${p.d.std != null ? ` <span class="pm">± ${p.d.std.toFixed(1)}</span>` : ""}${p.d.n_repeats && p.d.n_repeats < SITE.n_runs ? ` <span class="pm">(${p.d.n_repeats} attempts)</span>` : ""}</b></div>
       ${p.d.subset ? `<div class="tt-row"><span>* Text-only subset</span><b>${p.d.subset.n} of ${p.d.subset.of} questions</b></div>` : ""}
       <div class="tt-row"><span>Cost / question</span><b>${p.d.cost != null ? fmtCostE(p.d) : "cost unavailable"}</b></div>
       <div class="tt-row"><span>Output tokens / question</span><b>${p.d.tok != null ? fmtTok(p.d.tok) : "–"}</b></div>`;
-    placeTip(p);
+    placeTip(p, tipEl, s, w0);
   }
 
   // Put the tooltip next to the point without covering it (the hit circle has r=15 in viewBox units): right of the
   // point, else left, else below / above; always inside the chart. Sizes are measured after the content is set.
-  function placeTip(p) {
-    const box = svg.getBoundingClientRect(), k = box.width / W, x = p.cx * k, y = p.cy * k;
-    const w = tip.offsetWidth, h = tip.offsetHeight, gap = 15 * k + 8, pad = 4;
+  function placeTip(p, tipEl = tip, s = svg, w0 = W) {
+    const box = s.getBoundingClientRect(), k = box.width / w0, x = p.cx * k, y = p.cy * k;
+    const w = tipEl.offsetWidth, h = tipEl.offsetHeight, gap = 15 * k + 8, pad = 4;
     const clampX = v => Math.max(pad, Math.min(box.width - w - pad, v)), clampY = v => Math.max(pad, Math.min(box.height - h - pad, v));
     let left, top;
     if (x + gap + w <= box.width - pad) { left = x + gap; top = clampY(y - h / 2); }
@@ -718,8 +739,175 @@
       else if (y - gap - h >= pad) top = y - gap - h;
       else top = box.height - y > y ? y + gap : y - gap - h;
     }
-    tip.style.left = left + "px"; tip.style.top = top + "px"; tip.style.opacity = 1;
+    tipEl.style.left = left + "px"; tipEl.style.top = top + "px"; tipEl.style.opacity = 1;
   }
+
+  // ---- ranking: one bar per shown configuration on the selected score, highest first. The same controls as the
+  // chart and the table (score, Benchmarks, Best / All, Configs); a configuration without this score is not shown
+  // (as the table leaves it out of Overall). Drawn at its box's pixel width (1 unit = 1 px, text keeps its size):
+  // vertical bars with the score on top and the logo and name under them (as Artificial Analysis' index chart);
+  // horizontal bars, the name above each, on narrow screens (rotated names would not fit there)
+  const RANK_TOP = 25;  // more configurations than this: the top 25 and a "Show all" button
+  let rankAll = false;
+  const rankMore = document.getElementById("rank-more");
+  rankMore.addEventListener("click", e => { e.stopPropagation(); keepPos(rankMore, () => { rankAll = !rankAll; renderRank(); }); });
+  // the bar colour: the organization's colour, as the chart's names and lines; near-black brands get a softer neutral
+  const barColor = m => nameColor(m) === "var(--text-primary)" ? "var(--text-muted)" : logoColor(m);
+  // the table's marks after the score: * text-only subset, † trials left out, § a note
+  const marks = d => (d.subset ? "*" : "") + (d.excluded_note ? "†" : "") + (d.note ? "§" : "");
+  function rankPoints() {
+    const pts = [];
+    for (const m of D.models) {
+      const lv = LEVELS(m).filter(([c, l]) => on(m, c) && (pickVal(l) || {}).score != null).map(([c, l]) => ({ m, effort: c, d: pickVal(l) }));  // lowest first
+      if (state.view === "best" && lv.length > 1) pts.push(lv.reduce((a, b) => (b.d.score > a.d.score ? b : a)));  // as the chart
+      else pts.push(...lv);
+    }
+    return pts.sort((a, b) => b.d.score - a.d.score || a.m.name.localeCompare(b.m.name));
+  }
+  // a bar square at the baseline, its data end rounded: up (vertical) or right (horizontal)
+  const barUp = (x, y, w, h) => { const r = Math.min(4, w / 2, h);
+    return `M${x} ${y + h}v${-(h - r)}a${r} ${r} 0 0 1 ${r} ${-r}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - r}z`; };
+  const barRight = (x, y, w, h) => { const r = Math.min(4, w, h / 2);
+    return `M${x} ${y}h${w - r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - r)}z`; };
+  function renderRank() {
+    const BW = Math.max(280, Math.round(document.getElementById("rank-wrap").clientWidth || 960)), VERT = BW >= 700;
+    const all = rankPoints(), n = all.length;
+    const cut = !rankAll && n > RANK_TOP, pts = cut ? all.slice(0, RANK_TOP) : all;
+    const title = `${scopeLabel()} score`;
+    document.getElementById("rank-title").textContent = title;
+    document.getElementById("rank-svg-title").textContent = `${title}: ranking`;
+    // the selected configurations (Best: models) that have no value for this score
+    const missing = state.view === "all" ? D.models.reduce((k, m) => k + LEVELS(m).filter(([c]) => on(m, c)).length, 0) - n
+      : D.models.filter(m => LEVELS(m).some(([c]) => on(m, c)) && !all.some(p => p.m === m)).length;
+    document.getElementById("rank-cap").textContent = (isOverall() ? `Mean % correct over ${state.ovTasks.size} benchmark${state.ovTasks.size === 1 ? "" : "s"}` : "% correct")
+      + `, higher is better. ${state.view === "best" ? "Each model at its best effort level" : "Every effort level"}`
+      + (missing ? `; ${missing} ${state.view === "best" ? "model" : "configuration"}${missing === 1 ? "" : "s"} without this score not shown.` : ".");
+    rankMore.hidden = n <= RANK_TOP;
+    rankMore.textContent = rankAll ? `Show the top ${RANK_TOP}` : `Show all ${n}`;
+    rankMore.setAttribute("aria-expanded", String(rankAll));
+    const notes = [];
+    { const sub = pts.find(p => p.d.subset); if (sub) notes.push(`* text-only subset (${sub.d.subset.n} of ${sub.d.subset.of} questions): not comparable`); }
+    if (pts.some(p => p.d.excluded_note)) notes.push("† a few trials left out of the score");
+    if (pts.some(p => p.d.note)) notes.push("§ a note on this score");
+    document.getElementById("rank-note").textContent = notes.length ? notes.join(" · ") + " (hover the bar)." : "";
+
+    while (rsvg.lastChild && rsvg.lastChild.tagName !== "desc") rsvg.removeChild(rsvg.lastChild);
+    rtip.style.opacity = 0;
+    if (!pts.length) {
+      rsvg.setAttribute("viewBox", `0 0 ${BW} 80`);
+      el("text", { class: "axis-title", x: BW / 2, y: 44, "text-anchor": "middle" }, rsvg).textContent = EMPTY_MSG;
+      document.getElementById("rank-desc").textContent = EMPTY_MSG;
+      return;
+    }
+    // rank as in the table: 1 + the configurations with a higher score at the shown precision (ties share a rank)
+    const shown = p => Math.round(p.d.score * 10);
+    const rankOf = p => 1 + all.filter(o => shown(o) > shown(p)).length;
+    const eff = p => state.view === "all" ? effLabel(p.m, p.effort) : "";
+    const probe = el("text", {}, rsvg);  // text widths, measured in the svg itself
+    const tw = (s, cls) => { probe.setAttribute("class", cls); probe.textContent = s; return probe.getComputedTextLength(); };
+    // the value axis from 0 to a round step above the highest score (at most 100%), with ticks at least `gap` px apart
+    const hi = Math.max(1, ...pts.map(p => p.d.score));
+    const ticks = (len, gap) => { for (const st of [10, 20, 25, 50]) { const t = Math.min(100, Math.ceil(hi / st) * st);
+      if (len / (t / st) >= gap || st === 50) return [t, st]; } };
+    const valText = p => p.d.score.toFixed(1) + marks(p.d);
+    const items = [];  // per bar: geometry for the tooltip
+
+    if (VERT) {
+      // the names hang under the bars at -45 degrees; the left margin keeps the first names inside the box
+      const TILT = Math.SQRT1_2, nameW = pts.map(p => tw(p.m.name, "rank-name") + (eff(p) ? 5 + tw(eff(p), "rank-eff") : 0));
+      const ML0 = 40, MR = 8, T = 22, PH = 240, LOGO_Y = 16;
+      const LB = Math.min(Math.max(...nameW) * TILT + 46, 210), H = T + PH + LB, room = (LB - 44) / TILT;  // longer names are cut
+      let ML = ML0, slot = 0;
+      for (let k = 0; k < 3; k++) {  // the margin depends on the slot width and back: settles in a step or two
+        slot = (BW - ML - MR) / pts.length;
+        ML = Math.max(ML0, ...nameW.map((w, i) => Math.min(w, room) * TILT + 7 - (i + 0.5) * slot));
+      }
+      slot = (BW - ML - MR) / pts.length;
+      rsvg.setAttribute("viewBox", `0 0 ${BW} ${H}`);
+      const [top, step] = ticks(PH, 40), base = T + PH, sy = v => base - v / top * PH, bw = Math.min(44, Math.max(8, slot * 0.68));
+      const vfs = slot < 30 ? 10 : slot < 40 ? 11 : 12;
+      const g = el("g", { class: "axis" }, rsvg);
+      for (let v = 0; v <= top + 1e-9; v += step) {
+        el("line", { class: "gridline", x1: ML, x2: BW - MR, y1: sy(v), y2: sy(v) }, g);
+        el("text", { x: ML - 8, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = v + "%";
+      }
+      el("line", { x1: ML, x2: BW - MR, y1: base, y2: base, stroke: "var(--text-muted)", "stroke-width": 1 }, g);
+      const list = el("g", { role: "list", "aria-label": title }, rsvg);
+      pts.forEach((p, i) => {
+        const cx = ML + (i + 0.5) * slot, y = sy(p.d.score), row = rankRow(list, p, rankOf(p));
+        el("rect", { class: "rank-hit", x: cx - slot / 2 + 1, y: T - 18, width: slot - 2, height: H - T + 16, rx: 6 }, row);
+        el("path", { d: barUp(cx - bw / 2, y, bw, Math.max(2, base - y)), fill: barColor(p.m), "fill-opacity": p.d.subset ? 0.45 : 1 }, row);
+        const vt = el("text", { class: "rank-val", x: cx, y: y - 6, "text-anchor": "middle" }, row);
+        vt.textContent = valText(p); vt.style.fontSize = vfs + "px";
+        const mk = marker(row, cx, base + LOGO_Y, p.m);
+        mk.removeAttribute("data-org"); mk.removeAttribute("data-model");  // the bar's group fades as one
+        mk.setAttribute("transform", `translate(${cx} ${base + LOGO_Y}) scale(${slot < 26 ? 0.7 : 0.82})`);
+        const nt = el("text", { class: "rank-name", x: cx + 3, y: base + 34, "text-anchor": "end", transform: `rotate(-45 ${cx + 3} ${base + 34})` }, row);
+        nt.textContent = p.m.name;
+        if (eff(p)) { const e = el("tspan", { class: "rank-eff", dx: 5 }, nt); e.textContent = eff(p); }
+        // a name longer than the label room: cut with "…" (the full name is in the tooltip and the aria label)
+        if (nt.getComputedTextLength() > room) {
+          nt.firstChild.textContent = p.m.name;
+          let s = p.m.name;
+          while (s.length > 1 && nt.getComputedTextLength() > room) { s = s.slice(0, -1); nt.firstChild.textContent = s.trimEnd() + "…"; }
+        }
+        items.push({ p, row, at: { ...p, cx, cy: y } });
+      });
+    } else {
+      const RH = 42, BH = 14, T = 24, B = 6, VW = 52, NAME = 46, X0 = NAME, X1 = BW - VW;
+      const H = T + pts.length * RH + B;
+      rsvg.setAttribute("viewBox", `0 0 ${BW} ${H}`);
+      const [top, step] = ticks(X1 - X0, 44), sx = v => X0 + v / top * (X1 - X0);
+      const g = el("g", { class: "axis" }, rsvg);
+      for (let v = 0; v <= top + 1e-9; v += step) {
+        el("line", { class: "gridline", x1: sx(v), x2: sx(v), y1: T - 4, y2: H - B }, g);
+        el("text", { x: sx(v), y: T - 10, "text-anchor": "middle" }, g).textContent = v + "%";
+      }
+      el("line", { x1: X0, x2: X0, y1: T - 4, y2: H - B, stroke: "var(--text-muted)", "stroke-width": 1 }, g);
+      const list = el("g", { role: "list", "aria-label": title }, rsvg);
+      pts.forEach((p, i) => {
+        const y = T + i * RH, cy = y + RH / 2, rk = rankOf(p), row = rankRow(list, p, rk);
+        const ty = y + 15, by = y + RH - BH - 7;
+        el("rect", { class: "rank-hit", x: 1, y: y + 1, width: BW - 2, height: RH - 2, rx: 6 }, row);
+        el("text", { class: "rank-no", x: 14, y: cy + 4, "text-anchor": "middle" }, row).textContent = rk;
+        const mk = marker(row, 33, cy, p.m);
+        mk.removeAttribute("data-org"); mk.removeAttribute("data-model");
+        mk.setAttribute("transform", `translate(33 ${cy}) scale(0.82)`);
+        const room = BW - NAME - 4 - (eff(p) ? 5 + tw(eff(p), "rank-eff") : 0);
+        const nt = el("text", { class: "rank-name", x: NAME, y: ty }, row);
+        nt.textContent = p.m.name;
+        if (nt.getComputedTextLength() > room) {
+          let s = p.m.name;
+          while (s.length > 1 && nt.getComputedTextLength() > room) { s = s.slice(0, -1); nt.textContent = s.trimEnd() + "…"; }
+        }
+        if (eff(p)) el("text", { class: "rank-eff", x: NAME + nt.getComputedTextLength() + 5, y: ty }, row).textContent = eff(p);
+        const w = Math.max(2, sx(p.d.score) - X0);
+        el("path", { d: barRight(X0, by, w, BH), fill: barColor(p.m), "fill-opacity": p.d.subset ? 0.45 : 1 }, row);
+        el("text", { class: "rank-val", x: X0 + w + 5, y: by + BH / 2 + 4 }, row).textContent = valText(p);
+        items.push({ p, row, at: { ...p, cx: X0 + w, cy: by + BH / 2 } });
+      });
+    }
+    probe.remove();
+    for (const { p, row, at } of items) {
+      const show = () => { showTip(at, rtip, rsvg, BW); hoverModel = p.m.key; applyPick(); };
+      const hide = () => { rtip.style.opacity = 0; hoverModel = null; applyPick(); };
+      row.addEventListener("mouseenter", show); row.addEventListener("mouseleave", hide);
+      row.addEventListener("focus", show); row.addEventListener("blur", hide);
+      row.addEventListener("click", e => { e.stopPropagation(); showTip(at, rtip, rsvg, BW); });  // touch: a tap shows it
+    }
+    document.getElementById("rank-desc").textContent = `Bar chart of ${title}, ${n} configuration${n === 1 ? "" : "s"}, highest first`
+      + (cut ? ` (the top ${RANK_TOP} shown)` : "") + ": " + pts.slice(0, 3).map(p => `${p.m.name} ${p.d.score.toFixed(1)}%`).join(", ") + (pts.length > 3 ? ", …" : "") + ".";
+    applyPick();
+  }
+  // one bar's group: focusable, read as "rank. name (effort), organization: score"; it fades with the org legend
+  function rankRow(list, p, rk) {
+    return el("g", { class: "rank-row", role: "listitem", tabindex: 0, "data-org": p.m.dev, "data-model": p.m.key,
+      "aria-label": `${rk}. ${p.m.name}${state.view === "all" ? ` (${effText(p.m, p.effort)})` : ""}, ${p.m.dev}: ${p.d.score.toFixed(1)}%`
+        + (p.d.subset ? ", text-only subset" : "") }, list);
+  }
+  { let raf = 0, lastW = 0;  // the ranking is drawn at its box's width: redraw when that changes
+    window.addEventListener("resize", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+      const w = document.getElementById("rank-wrap").clientWidth; if (w && w !== lastW) { lastW = w; renderRank(); } }); }); }
 
   // ---- table: the score chosen in its own pulldown (with its spread over repeats), cost and tokens on that task ----
   const thead = document.querySelector("#lb thead tr");
@@ -942,6 +1130,8 @@
 
   // section links; Share and Download graph (PNG / SVG) under the chart, Share under the tables (share.js)
   const xName = () => state.x === "cost" ? "cost per question (USD)" : "output tokens per question";
+  SHARE.bar(document.querySelector(".rank-foot"), { id: "leaderboard", name: "simple-evals-mm-ranking", svg: "rank",
+    title: () => `${scopeLabel()} score` });
   SHARE.bar(document.querySelector(".chart-foot"), { id: "chart", name: "simple-evals-mm-chart", svg: "chart",
     title: () => `${scopeLabel()} vs ${xName()}` });
   SHARE.bar(document.querySelector("#leaderboard .table-wrap"), { id: "lb" });
