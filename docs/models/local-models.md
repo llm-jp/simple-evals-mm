@@ -279,6 +279,34 @@ temperature 1.0, top_p 0.95 and top_k 64. The template writes `Current date: <to
 `current_date` is given; the preset sends the fixed date of the LLM-jp-4.1 models (`2026-10-01`), so a job resumed on
 another day sends the same prompt.
 
+### Amazon Ergo
+
+Amazon's Ergo 1.0 (1.1T in total, 55B active; text only; 1M tokens of context, up to 128K of output) runs on vLLM
+0.36.0, which added it with Hopper kernels for its MXFP4 experts. `Amazon-FMR/Ergo` is the card's default
+checkpoint (626 GB): the routed experts are MXFP4 and everything else BF16, quantized from `Amazon-FMR/Ergo-bf16`
+(Amazon also publishes MXFP8, 1.17 TB, and BF16, 2.22 TB, which do not fit one node). It runs on one node of 8 H200
+with expert parallelism:
+
+```bash
+V=/path/to/vllm-0.36-venv
+uv venv $V --python 3.12 && uv pip install --python $V/bin/python vllm==0.36.0 \
+    --extra-index-url https://download.pytorch.org/whl/cu132 \
+    --index-strategy unsafe-best-match
+```
+
+```bash
+sem serve vllm Amazon-FMR/Ergo --engine-venv /path/to/vllm-0.36-venv --tp 8 \
+    --manifest jobs/_servers/ergo.json \
+    -- --enable-expert-parallel --reasoning-parser ergo
+```
+
+vLLM selects Ergo's own prompt encoder (`tokenizer_mode` `ergo`), which renders the same format as the snapshot's
+chat template (recorded, and passed as usual) but does not read it; the server's probe pins what it renders. Hopper
+has no FP4 tensor cores: vLLM multiplies the MXFP4 experts with FP8 activations (W4A8), not the native Blackwell
+numerics. Ergo always reasons unless `enable_thinking` is false: the efforts are `high` (default) and `none`. The
+preset sends the card's sampling, temperature 1.0 and top_p 0.99; the card's maximum output is 131,072 tokens,
+which a job sets with `--max-output-tokens 131072`. SGLang 1.0.1 has Ergo, but its MXFP4 kernels need Blackwell.
+
 ## On a cluster
 
 Serve and run in the same batch job, so the server stops with it. `pbs/run_eval.sh` is a PBS example: it starts
