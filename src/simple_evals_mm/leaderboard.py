@@ -213,6 +213,8 @@ def load_spec(path: str) -> dict:
     for m in spec.get("models") or []:  # `superseded_by`: a newer version of the model (the site hides this one by default)
         if "superseded_by" in m and (m["superseded_by"] not in keys or m["superseded_by"] == m["key"]):
             raise SpecError(f"{path}: {m['key']}: superseded_by must name another model key: {m['superseded_by']!r}")
+        if "flagship" in m and not isinstance(m["flagship"], bool):  # the SEM-ECI time charts' default points
+            raise SpecError(f"{path}: {m['key']}: flagship must be true or false: {m['flagship']!r}")
     for b in spec.get("benchmarks") or []:
         missing = sorted(set(b.get("tasks") or []) - set(tasks))
         if missing:
@@ -766,7 +768,7 @@ def build(spec_path: str, jobs_dir: str | None = None, repo: str | None = None, 
             report["warnings"].append(f"{m['key']}: nothing to show")
             continue
         row = {k: m[k] for k in ("key", "name", "dev", "type", "text_only", "note", "params", "released",
-                                   "superseded_by") if k in m}
+                                   "superseded_by", "flagship") if k in m}
         # params_b: the total as a number (the size-band presets, the Trends size chart and the filter's size tag)
         params_b = float(m["params"]["total"]) if m.get("params") else None
         row.update(logo=m.get("logo"), params_b=params_b,

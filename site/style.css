@@ -1008,6 +1008,7 @@ sup.ovf { color: var(--text-muted); cursor: help; margin-left: 1px; }
 .org-btn:hover { background: var(--surface-2); }
 .org-btn[aria-pressed="true"] { border-color: var(--text-secondary); color: var(--text-primary); }
 .tr-chart .faded { opacity: 0.12; transition: opacity .15s; }
+.tr-chart .prop-ref { opacity: .35; }  /* the size chart: proprietary points, a reference only */
 .tr-chart .bfade { opacity: 0.12; transition: opacity .15s; }
 .tr-chart .bhit { cursor: default; }
 .tr-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }

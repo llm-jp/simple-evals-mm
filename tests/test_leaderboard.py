@@ -294,6 +294,26 @@ def test_superseded_by_is_checked_and_carried_to_the_page(lb):
             leaderboard.load_spec(p)
 
 
+def test_flagship_is_checked_and_carried_to_the_page(lb):
+    """`flagship: true` (the SEM-ECI time charts' default points) must be a bool, and reaches data.js."""
+    _clean(lb)
+    p = lb["spec"]([{"label": "a", "job": "j"}])
+    with open(p) as f:
+        doc = json.load(f)
+    doc["models"].append({**doc["models"][0], "key": "m2", "name": "Model 2"})
+    doc["models"][0]["flagship"] = True
+    with open(p, "w") as f:
+        json.dump(doc, f)
+    data, _ = lb["build"](p)
+    rows = {m["key"]: m for m in data["models"]}
+    assert rows["m"]["flagship"] is True and "flagship" not in rows["m2"]
+    doc["models"][0]["flagship"] = "yes"
+    with open(p, "w") as f:
+        json.dump(doc, f)
+    with pytest.raises(leaderboard.SpecError, match="flagship must be true or false"):
+        leaderboard.load_spec(p)
+
+
 def test_allow_refs_accepts_a_recorded_ref(lb):
     st = _clean(lb)
     _edit_json(os.path.join(st.dir, "lock.json"), lambda d: d["datasets"]["arith"].update(data_lock="none"))
@@ -758,3 +778,42 @@ def test_every_open_weight_model_on_the_site_has_its_size():
     missing = [m["key"] for m in models if m.get("type") != "proprietary"
                and not (m.get("params") and float(m["params"]["total"]) > 0 and m["params"].get("active"))]
     assert not missing, f"open-weight models without params (total, active): {missing}"
+
+
+
+def test_each_organisation_line_has_one_current_flagship():
+    """The SEM-ECI time charts show the flagship releases by default (Flagship / All models): each organisation's line
+    (developer x proprietary / open-weight, text-only models a line of their own) has exactly one current flagship;
+    an older flagship release is superseded by a flagship. data.js carries the same flags, and the Leaderboard's
+    default Configs selection stays every model but older versions (Flagship is only a preset)."""
+    import re
+
+    import yaml
+
+    root = os.path.join(os.path.dirname(__file__), "..", "site")
+    with open(os.path.join(root, "leaderboard.yaml"), encoding="utf-8") as f:
+        models = yaml.safe_load(f)["models"]
+    by_key = {m["key"]: m for m in models}
+    lines = {}
+    for m in models:
+        lines.setdefault((m["dev"], m.get("type") == "proprietary", bool(m.get("text_only"))), []).append(m)
+    for line, ms in lines.items():
+        current = [m["key"] for m in ms if m.get("flagship") and not m.get("superseded_by")]
+        assert len(current) == 1, f"{line}: current flagships {current}"
+    for m in models:
+        if m.get("flagship") and m.get("superseded_by"):
+            assert by_key[m["superseded_by"]].get("flagship"), f"{m['key']}: superseded by a model that is not a flagship"
+    with open(os.path.join(root, "data.js"), encoding="utf-8") as f:
+        page = json.loads(f.read().strip()[len("window.LB = "):-1])
+    assert ({m["key"] for m in page["models"] if m.get("flagship")}
+            == {m["key"] for m in models if m.get("flagship")}), "data.js is out of date: sem site build"
+    with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
+        home = f.read()
+    assert "const DEF_CFG = new Set(CHARTS.latestCfgs(D.models));" in home
+    for name in ("index.html", os.path.join("trends", "index.html")):
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            seg = re.search(r'<div class="seg" id="t-front".*?</div>', f.read()).group(0)
+        assert re.search(r'data-v="front" aria-pressed="true"[^>]*>Flagship<', seg), name
+    for name in ("trends-view.js", os.path.join("trends", "index.html")):
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            assert "let flagOnly = !/(?:^|&)tf=all(?:&|$)/" in f.read(), name

@@ -7,11 +7,14 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
-- Site: the Leaderboard's SEM-ECI time chart shows only the models that set a new best on their line by default
-  ("Frontier only / All models", `tf=all`). The Trends page has a new card, "Open-weight SEM-ECI by size": a running
-  best per total-parameter band (at most 10B, 10-40B, over 40B; proprietary models are left out, their sizes are not
-  published). The Configs filter has the same bands as presets (replacing "at most 100B"). Every open-weight model in
-  the spec has `params` (total, active), checked by a test.
+- Site: the SEM-ECI time charts (Leaderboard card and Trends) show each organisation's flagship releases as points by
+  default ("Flagship / All models", `tf=all`); the proprietary and open-weight running bests are over every model.
+  Flagships are marked `flagship: true` in `site/leaderboard.yaml` (one per organisation and line, older releases
+  included; checked by a test); the Configs filter has a "Flagship" preset (not the default). The Trends page has a
+  new card, "SEM-ECI by model size": a running best per open-weight total-parameter band (at most 10B, 10-40B, over
+  40B) and the proprietary running best as one line (their sizes are not published). The Configs filter has the same
+  bands as presets (replacing "at most 100B"). Every open-weight model in the spec has `params` (total, active),
+  checked by a test.
 - Site: cost of a self-served model is estimated only at the developer's own API price (DeepSeek-V4.1-Flash-1214:
   DeepSeek 0.3 / 1.2 USD per 1M; Qwen3.8-27B: Alibaba 0.425 / 2.55; Qwen4-35B-A3B: Alibaba 0.06 / 0.36). Models whose
   developer has no API (Gemma 4, Muse Glimmer, Qwen3.5-9B, Inkling 2) have no cost. The scatter shows output tokens by
