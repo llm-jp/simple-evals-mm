@@ -53,12 +53,15 @@ FAKE_SAMPLER = ("samplers.fake",)
 # the OpenAI-compatible HF server (serving/hf_server.py): a chat job's served engine unless a sglang / vLLM manifest
 # pins another engine
 HF_SERVER = ("serving.hf_server", "serving.hf_backends")
-# the reports (site build, results / analysis pages, capability index, data lint, publish, watch, estimate, Harbor
+# the reports (site build, results page, capability index, data lint, publish, watch, estimate, Harbor
 # export): only the CLI imports them (tests/test_provenance.py checks it), they read finished jobs
-REPORTS = ("leaderboard", "results", "analysis", "capability", "quality", "publish", "watch", "estimate", "harbor_export",
+REPORTS = ("leaderboard", "results", "capability", "quality", "publish", "watch", "estimate", "harbor_export",
            "compare")
+# removed reports: a change to them between two older commits still cannot change a trial
+RETIRED_REPORTS = ("analysis",)
 NEUTRAL = ("store", "cli", "checks", "derive", "provenance", "runner", "datalock", "dataset_admin", "parity",
-           "serving", "serving.serve", "serving.manifest", "serving.stack", "samplers.presets", *REPORTS)
+           "serving", "serving.serve", "serving.manifest", "serving.stack", "samplers.presets", *REPORTS,
+           *RETIRED_REPORTS)
 # serving/templates/: chat templates passed to `sem serve --chat-template` (their sha256 is in the manifest digest)
 NEUTRAL_PREFIXES = ("serving/patches/", "serving/templates/")
 NEUTRAL_FILES = ("py.typed",)

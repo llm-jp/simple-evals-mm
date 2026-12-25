@@ -526,7 +526,7 @@ def test_every_page_has_link_preview_tags(tmp_path):
             assert tag in html, (page, tag)
         assert f'property="og:title" content="{title}"' in html, page
     out = tmp_path / "site"
-    shutil.copytree(site, out, ignore=shutil.ignore_patterns("results", "data.js", "trends.js", "analysis.js"))
+    shutil.copytree(site, out, ignore=shutil.ignore_patterns("results", "data.js", "trends.js"))
     (out / "assets" / "og-image.png").write_bytes(b"new image")
     lb.stamp_assets(str(out))
     v = __import__("hashlib").sha256(b"new image").hexdigest()[:10]
@@ -547,7 +547,7 @@ def test_stamp_assets_versions_every_local_script_and_style(tmp_path):
     site = os.path.join(os.path.dirname(__file__), "..", "site")
     out = tmp_path / "site"
     shutil.copytree(site, out, ignore=shutil.ignore_patterns("results"))
-    for name in ("data.js", "trends.js", "analysis.js"):  # data files the build writes: any content will do
+    for name in ("data.js", "trends.js"):  # data files the build writes: any content will do
         (out / name).write_text(f"// {name}\n", encoding="utf-8")
     lb.stamp_assets(str(out))
     for page in lb.STAMPED:
@@ -613,12 +613,13 @@ def test_eci_status_rules_and_breadth_gate():
     every = {"hi__max", "lo__x", "m__low"}
     st = leaderboard.eci_status(spec, {"a": every, "b": {"hi__max", "m__low", "n__x"}, "safety": every, "side": every})
     assert st["a"] == {"eci": True, "overall": True, "reason": None}
-    # b: three settings but not the low anchor -> held back from both, with the reason
-    assert st["b"]["eci"] is False and st["b"]["overall"] is False and "not on lo__x" in st["b"]["reason"]
+    # b: three settings without the low anchor -> counts (the anchors only fix SEM-ECI's scale)
+    assert st["b"] == {"eci": True, "overall": True, "reason": None}
     assert st["safety"] == {"eci": False, "overall": False, "reason": "a safety measure"}  # overall follows eci
     assert st["side"] == {"eci": True, "overall": False, "reason": "not in Overall"}
-    # too few settings; no gate without sem_eci
-    assert "run on 2 setting(s)" in leaderboard.eci_status(spec, {"a": {"hi__max", "lo__x"}})["a"]["reason"]
+    # too few settings (even with both anchors): held back from both, with the reason; no gate without sem_eci
+    held = leaderboard.eci_status(spec, {"a": {"hi__max", "lo__x"}})["a"]
+    assert held["eci"] is False and held["overall"] is False and "run on 2 setting(s)" in held["reason"]
     assert leaderboard.eci_status(_spec_doc({"a": {}}), {})["a"]["eci"] is True
 
 
