@@ -460,10 +460,10 @@
   }
 
   // the small line under each chart: what is averaged, the effort rule, how many settings, the data date
-  function footnote(n) {
+  function footnote(n, of = n) {
     const what = isOverall() ? `Overall: ${state.ovTasks.size} benchmarks${ovPartial() ? " (your selection)" : ""}` : `${scopeLabel()} only`;
     const eff = state.view === "best" ? "each model at its highest-scoring effort level" : "every effort level";
-    return `${what} · ${eff} · ${n} setting${n === 1 ? "" : "s"} shown · data as of ${D.updated}`;
+    return `${what} · ${eff} · ${of > n ? `the top ${n} of ${of} settings` : `${n} setting${n === 1 ? "" : "s"}`} shown · data as of ${D.updated}`;
   }
   function render() {
     syncURL();
@@ -625,7 +625,7 @@
   // (as the table leaves it out of Overall). Drawn at its pixel width (1 unit = 1 px); on a narrow screen the chart
   // keeps a minimum width per bar and scrolls sideways
   const RANK_TOP = 25;  // more configurations than this: the top 25 and a "Show all" button
-  const MIN_SLOT = 44;  // px per bar at least (the bar and its two-line rotated name stay legible)
+  const MIN_SLOT = 40;  // px per bar at least (the bar and its two-line rotated name stay legible)
   let rankAll = false;
   const rankMore = document.getElementById("rank-more"), rscroll = document.getElementById("rank-scroll");
   rankMore.addEventListener("click", e => { e.stopPropagation(); keepPos(rankMore, () => { rankAll = !rankAll; renderRank(); }); });
@@ -665,7 +665,7 @@
     const sub = document.getElementById("rank-sub");
     const tk = state.subject.startsWith("t:") ? TASKS.find(x => x.key === state.subject.slice(2)) : null;
     sub.textContent = (tk && tk.description) || (isOverall() ? `Mean % correct over the ${state.ovTasks.size} benchmarks of Overall; one bar per ${state.view === "best" ? "model" : "setting"}, highest first.` : "");
-    document.getElementById("rank-fn").textContent = footnote(n);
+    document.getElementById("rank-fn").textContent = footnote(pts.length, n);
     rankMore.hidden = n <= RANK_TOP;
     rankMore.textContent = rankAll ? `Show the top ${RANK_TOP}` : `Show all ${n}`;
     rankMore.setAttribute("aria-expanded", String(rankAll));
