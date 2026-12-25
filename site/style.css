@@ -931,9 +931,9 @@ footer.site-foot .canary-foot { margin-top: var(--s1); color: var(--text-muted);
 #benchmarks h2 { margin-bottom: var(--s1); }
 .bm-cat { margin: var(--s4) 0 var(--s2); font-family: var(--font-display); font-weight: 600; font-size: var(--fs-h3); }
 .bm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
-@media (max-width: 899px) { .bm-grid, #bm-groups.collapsed { grid-template-columns: minmax(0, 1fr); } }
 #bm-groups.collapsed .bm-extra, #bm-groups.collapsed .bm-cat { display: none; }
 #bm-groups.collapsed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s3); }
+@media (max-width: 899px) { .bm-grid, #bm-groups.collapsed { grid-template-columns: minmax(0, 1fr); } }
 #bm-groups.collapsed .bm-grid { display: contents; }
 .bm-toggle { margin-top: var(--s2); }
 .card.bm-card { padding: var(--s2) var(--s2) 12px; display: flex; flex-direction: column; min-width: 0; }
