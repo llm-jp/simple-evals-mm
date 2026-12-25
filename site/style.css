@@ -1050,3 +1050,5 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
 .lb-sec-head h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--fs-h2); }
 .more-link { font-weight: 600; font-size: 15px; white-space: nowrap; }
 .cc-more { margin: var(--s1) 0 0; font-size: 13px; color: var(--text-muted); }
+.size-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-secondary); }
+.size-legend span { display: inline-flex; align-items: center; gap: 6px; }

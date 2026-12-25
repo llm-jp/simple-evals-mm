@@ -745,3 +745,16 @@ def test_setting_labels_unique_and_eci_bool(lb):
         leaderboard.load_spec(lb["spec"]([{"label": "low", "job": "a"}, {"label": "low", "job": "b"}]))
     with pytest.raises(leaderboard.SpecError, match="must be a bool"):
         leaderboard.load_spec(lb["spec"]([{"label": "low", "job": "a", "eci": "no"}]))
+
+
+def test_every_open_weight_model_on_the_site_has_its_size():
+    """The size bands (Configs presets, the Trends page's open-weight-by-size chart) read each open-weight model's total
+    parameters (`params: {total, active}` in site/leaderboard.yaml, from its model card): every one has them."""
+    import yaml
+
+    spec = os.path.join(os.path.dirname(__file__), "..", "site", "leaderboard.yaml")
+    with open(spec, encoding="utf-8") as f:
+        models = yaml.safe_load(f)["models"]
+    missing = [m["key"] for m in models if m.get("type") != "proprietary"
+               and not (m.get("params") and float(m["params"]["total"]) > 0 and m["params"].get("active"))]
+    assert not missing, f"open-weight models without params (total, active): {missing}"

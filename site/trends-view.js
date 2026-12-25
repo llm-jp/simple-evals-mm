@@ -9,6 +9,8 @@
   const el = (tag, attrs, parent, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
   // the index shown (All / Multimodal / Text): T its data, S its settings; switched by setIndex()
   const urlIdx = (SHARE.stateString().match(/(?:^|&)idx=([^&]+)/) || [])[1];
+  // the time chart: only the models that set a new best on their line (default), or every model (?tf=all)
+  let frontOnly = !/(?:^|&)tf=all(?:&|$)/.test(SHARE.stateString());
   let ik = IDXS[urlIdx] ? urlIdx : IDXS[TR.default] ? TR.default : Object.keys(IDXS)[0], T = IDXS[ik], S = T.settings;
   const ALLS = Object.values(IDXS).flatMap(x => x.settings);  // every setting of every index (organizations, colours)
   const name = s => `${s.model} (${s.label})`;
@@ -174,13 +176,15 @@
     };
     const pUp = yP == null || yO == null || yP <= yO;
     nameAt(yP, yO, pUp, "Proprietary", "fr-prop"); nameAt(yO, yP, !pUp, "Open-weight", "fr-open");
-    const pts = best.map(s => ({s, x: sx(Date.parse(s.released)), y: sy(s.index)}));
+    // Frontier only (the default): the points that set a new best on their line; All models: every model
+    const rec = new Set([...fP, ...fO]);
+    const pts = best.filter(s => !frontOnly || rec.has(s) || HLM.has(s.model_key)).map(s => ({s, x: sx(Date.parse(s.released)), y: sy(s.index)}));
     for (const {s, x} of pts) if (s.lo != null) el("line", {x1: x, x2: x, y1: sy(s.lo), y2: sy(s.hi), stroke: colorOf(s), "stroke-width": 2, opacity: 0.45, "data-org": s.dev, "data-model": s.model_key}, svg);
     for (const {s, x, y} of pts) hover(marker(svg, x, y, s, nw ? 9 : 11), s);
     // names: the models that set a new best for their group, then LLM-jp's; the rest on hover
-    const rec = new Set([...fP, ...fO]), only = HLM.size ? pts.filter(p => HLM.has(p.s.model_key)).sort((a, b) => b.s.index - a.s.index)
+    const only = HLM.size ? pts.filter(p => HLM.has(p.s.model_key)).sort((a, b) => b.s.index - a.s.index)
       : [...pts.filter(p => rec.has(p.s)).sort((a, b) => b.s.index - a.s.index), ...pts.filter(p => !rec.has(p.s) && p.s.logo === "llmjp")];
-    document.getElementById("time-fn").textContent = `${idxName()}: ${T.n_questions.toLocaleString()} questions of ${T.benchmarks.length} benchmarks · each model at its best setting shown, by its release date · data as of ${(window.LB || {}).updated || ""}`;
+    document.getElementById("time-fn").textContent = `${idxName()}: ${T.n_questions.toLocaleString()} questions of ${T.benchmarks.length} benchmarks · ${frontOnly ? `the ${rec.size} models that set a new best (of ${best.length})` : "each model at its best setting shown"}, by release date · data as of ${(window.LB || {}).updated || ""}`;
     labels(svg, pts, W, M, s => s.model, only, nw ? 10 : 12, Infinity, avoid);
   }
 
@@ -313,8 +317,9 @@
   function syncURL() {
     const kv = [];
     if (ik !== (TR.default || "all")) kv.push("idx=" + ik);
+    if (!frontOnly) kv.push("tf=all");
     if ([...pickedB].join(",") !== defB().join(",")) kv.push("b=" + [...pickedB].map(encodeURIComponent).join(","));
-    SHARE.writePart("eci", kv, ["idx", "b"]);  // with the Leaderboard's part of the query string
+    SHARE.writePart("eci", kv, ["idx", "b", "tf"]);  // with the Leaderboard's part of the query string
   }
   for (const kv of SHARE.stateString().split("&")) {
     const [k, v] = kv.split("=");
@@ -344,6 +349,10 @@
     BEST = bestOf(); tip.style.opacity = 0; if (draw) { drawTime(); drawRank(); bench(); }
   }
   document.addEventListener("lb:state", e => applyLB(e.detail));
+  const tfSeg = document.getElementById("t-front");
+  const tfSync = () => tfSeg && tfSeg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.v === "front") === frontOnly)));
+  if (tfSeg) { tfSync(); tfSeg.onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    frontOnly = b.dataset.v === "front"; tfSync(); tip.style.opacity = 0; drawTime(); syncURL(); }; }
   if (window.LB_STATE) applyLB(window.LB_STATE, false);  // the Leaderboard rendered first
   drawTime(); drawRank(); bench();
   // Share and Download graph (PNG / SVG) under each chart, section links (share.js)

@@ -767,7 +767,7 @@ def build(spec_path: str, jobs_dir: str | None = None, repo: str | None = None, 
             continue
         row = {k: m[k] for k in ("key", "name", "dev", "type", "text_only", "note", "params", "released",
                                    "superseded_by") if k in m}
-        # params_b: the total as a number (the "<= 100B" preset and the filter's size tag)
+        # params_b: the total as a number (the size-band presets, the Trends size chart and the filter's size tag)
         params_b = float(m["params"]["total"]) if m.get("params") else None
         row.update(logo=m.get("logo"), params_b=params_b,
                    model=m.get("model") or _common(j["model"] for lv in levels for j in lv["jobs"].values()))
