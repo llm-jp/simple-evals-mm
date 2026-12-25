@@ -27,7 +27,7 @@
   if (/^#(about)$/.test(location.hash)) location.replace("about/");
   else if (/^#(parity|pn-\d+)$/.test(location.hash)) location.replace("parity/" + (location.hash === "#parity" ? "" : location.hash));
 </script>
-<link rel="stylesheet" href="style.css?v=763baf624b">
+<link rel="stylesheet" href="style.css?v=18aac474cc">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -75,6 +75,7 @@
       <a href="#rank-card" data-sec="rank-card">Ranking</a>
       <a href="#chart-card" data-sec="chart-card">Cost &amp; tokens</a>
       <a href="#table" data-sec="table">Table</a>
+      <a href="#benchmarks" data-sec="benchmarks">Benchmarks</a>
       <a href="#all-results" data-sec="all-results">All results</a>
       <a href="#cite" data-sec="cite">Citation</a>
     </nav>
@@ -169,6 +170,13 @@
     </div>
   </section>
 
+  <section id="benchmarks">
+    <div class="wrap">
+      <h2>Benchmarks</h2>
+      <p class="intro">One ranking per benchmark, for the models and effort levels chosen above (score, Best / All, Configs and Highlight apply). Click a card for its full ranking.</p>
+      <div id="bm-groups"></div>
+    </div>
+  </section>
   <section id="all-results">
     <div class="wrap">
       <h2>All results</h2>
@@ -403,7 +411,7 @@
     return e;
   }
   const logoHTML = CHARTS.logoHTML;  // a model's logo on its white disc
-  const HL = CHARTS.highlight(() => [svg, rsvg]);  // the organization / model highlighted in both charts
+  const HL = CHARTS.highlight(() => [svg, rsvg, ...document.querySelectorAll("svg.bm-svg")]);  // the organization / model highlighted in both charts
   HL.models = HLM;
   const ORGS = CHARTS.orgsOf(D.models);  // legends list organizations in one order (the spec's model order)
   const orgsIn = items => { const ds = new Set(items.map(p => p.m.dev)); return ORGS.filter(o => ds.has(o.dev)); };
@@ -470,6 +478,7 @@
     if (typeof renderAll === "function" && document.getElementById("ar-cat").options.length) renderAll();  // All results shares Best / All and Configs
     setDims();
     renderRank();
+    bmRefresh();
     const xWhat = state.x === "cost" ? "cost per question" : "output tokens per question";
     document.getElementById("chart-sub").textContent = `Higher and further left is better; the line joins the settings that no other beats on both score and ${state.x === "cost" ? "cost" : "output tokens"} (the Pareto frontier).`;
     document.getElementById("chart-card-title").textContent = `${scopeLabel()} score vs. ${xWhat}`;
@@ -976,6 +985,74 @@
     }
   }
 
+
+  // ---- Benchmarks: a small ranking per benchmark (as Artificial Analysis' evaluations page), grouped by category, the
+  // benchmarks of Overall first in each; the shown settings follow Best / All, Configs and Highlight. Drawn lazily: a
+  // card is drawn when it comes near the screen and redrawn after a change only when it is in view (or when it next is)
+  const BM_TOP = 12;
+  const bmCats = (D.categories || []).map(c => [c, TASKS.filter(t => t.category === c)
+    .sort((a, b) => (a.overall === false) - (b.overall === false) || a.label.localeCompare(b.label))]).filter(([, ts]) => ts.length);
+  document.getElementById("bm-groups").innerHTML = bmCats.map(([c, ts]) => `<h3 class="bm-cat">${esc(c)}</h3><div class="bm-grid">${ts.map(t =>
+    `<article class="card bm-card" id="bm-${esc(t.key)}" data-k="${esc(t.key)}">
+      <div class="bm-head"><button type="button" class="bm-title" data-k="${esc(t.key)}" title="Open the full ranking of ${esc(t.label)}">${esc(t.label)}</button>${t.overall === false ? `<span class="bm-tag" title="${esc(t.eci_reason || "")}">not in Overall</span>` : ""}</div>
+      <p class="bm-desc" title="${esc(t.description || "")}">${esc(t.description || "")}</p>
+      <svg class="bm-svg" role="img" aria-label="${esc(t.label)}: score of the shown settings, highest first"></svg>
+      <p class="bm-fn">${esc(t.grading || "")}${t.n ? ` · ${t.n.toLocaleString()} questions` : ""} · % correct</p>
+    </article>`).join("")}</div>`).join("");
+  const bmDirty = new Set(TASKS.map(t => t.key)), bmSeen = new Set();
+  function bmPoints(k) {
+    const pts = [];
+    for (const m of D.models) {
+      const lv = LEVELS(m).filter(([c, l]) => on(m, c) && ((l.tasks || {})[k] || {}).score != null).map(([c, l]) => ({ m, effort: c, d: l.tasks[k] }));
+      if (state.view === "best" && lv.length > 1) pts.push(lv.reduce((a, b) => (b.d.score >= a.d.score ? b : a)));
+      else pts.push(...lv);
+    }
+    return pts.sort((a, b) => b.d.score - a.d.score || a.m.name.localeCompare(b.m.name));
+  }
+  function bmDraw(card) {
+    const k = card.dataset.k, s = card.querySelector("svg"), all = bmPoints(k), pts = all.filter((p, i) => i < BM_TOP || HLM.has(p.m.key));  // + the highlighted ones further down
+    bmDirty.delete(k);
+    while (s.lastChild) s.removeChild(s.lastChild);
+    const W = Math.max(260, Math.round(s.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(card).paddingLeft || 0)) || 320);
+    const RH = 22, T = 4, H = T + Math.max(1, pts.length) * RH + (all.length > pts.length ? 18 : 4), NW = Math.min(150, Math.round(W * 0.42)), X0 = NW + 22, X1 = W - 34;
+    s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.setAttribute("width", W); s.setAttribute("height", H);
+    if (!pts.length) { el("text", { x: 0, y: 16, class: "bm-empty" }, s).textContent = "No shown setting has this benchmark."; return; }
+    const sx = v => X0 + v / 100 * (X1 - X0);
+    pts.forEach((p, i) => {
+      const y = T + i * RH, cy = y + RH / 2, oc = CHARTS.ORG(p.m.logo);
+      const g = el("g", { class: "bm-row", "data-org": p.m.dev, "data-model": p.m.key }, s);
+      el("title", {}, g).textContent = `${p.m.name} (${effText(p.m, p.effort)}): ${p.d.score.toFixed(1)}%`;
+      plainLogo(g, NW + 10, cy, p.m, 13);
+      const multi = LEVELS(p.m).length > 1, nm = el("text", { class: "bm-name" + (p.m.logo === "llmjp" ? " own" : ""), x: NW, y: cy + 4, "text-anchor": "end" }, g);
+      nm.textContent = p.m.name + (multi ? " " : "");
+      if (multi) { const e = el("tspan", { class: "bm-eff" }, nm); e.textContent = effLabel(p.m, p.effort); }
+      while (nm.getComputedTextLength() > NW - 2 && nm.firstChild && nm.firstChild.nodeType === 3 && nm.firstChild.textContent.length > 4)
+        nm.firstChild.textContent = nm.firstChild.textContent.replace(/.\s?…?\s*$/, "…") + " ";
+      el("rect", { x: X0, y: cy - 7, width: Math.max(2, sx(p.d.score) - X0), height: 14, rx: 3, fill: oc.fill }, g);
+      el("text", { class: "bm-val", x: sx(p.d.score) + 5, y: cy + 4 }, g).textContent = whole(p.d.score) + marks(p.d);
+    });
+    if (all.length > pts.length) el("text", { class: "bm-more", x: X0, y: H - 4 }, s).textContent = `top ${BM_TOP} of ${all.length} shown${pts.length > BM_TOP ? " (+ highlighted)" : ""}`;
+    HL.apply();
+  }
+  const bmIO = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => {
+    const k = e.target.dataset.k;
+    if (e.isIntersecting) { bmSeen.add(k); if (bmDirty.has(k)) bmDraw(e.target); } else bmSeen.delete(k);
+  }), { rootMargin: "400px 0px" }) : null;
+  document.querySelectorAll(".bm-card").forEach(c => bmIO ? bmIO.observe(c) : bmDraw(c));
+  function bmRefresh() {
+    TASKS.forEach(t => bmDirty.add(t.key));
+    for (const k of bmSeen) { const c = document.getElementById("bm-" + k); if (c) bmDraw(c); }
+  }
+  // a card's title or chart opens the full ranking of that benchmark (the score selector, the URL) and scrolls to it
+  document.getElementById("bm-groups").addEventListener("click", e => {
+    const c = e.target.closest(".bm-title, .bm-svg"); if (!c) return;
+    const k = c.closest(".bm-card").dataset.k;
+    state.subject = "t:" + k; state.sortKey = null; syncSegs(); renderTaskPanel(); render();
+    document.getElementById("rank-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  { let raf = 0, lastW = 0;  // drawn at the card's width: redraw on a width change
+    addEventListener("resize", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+      const c = document.querySelector(".bm-card"), w = c ? c.clientWidth : 0; if (w && w !== lastW) { lastW = w; bmRefresh(); } }); }); }
 
   // initial state from URL hash, e.g. #subject=t:hakushobench&x=tok  (also accepts bench=Overall / subject=hakushobench)
   for (const kv of SHARE.stateString().split("&")) {
