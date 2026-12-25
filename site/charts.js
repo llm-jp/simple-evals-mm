@@ -169,7 +169,18 @@
     render();
     return { render, all };
   }
+  // the site's mark (logo + "simple-evals-mm · CC BY 4.0") inside a chart, its right end at (xr, y): part of the
+  // chart, so the card's title has the whole width and a downloaded image carries the mark
+  function mark(parent, xr, y, href) {
+    const g = document.createElementNS(NS, "g"); g.setAttribute("class", "chart-mark"); g.setAttribute("aria-hidden", "true");
+    const t = document.createElementNS(NS, "text"); t.setAttribute("x", xr); t.setAttribute("y", y); t.setAttribute("text-anchor", "end");
+    t.textContent = "simple-evals-mm · CC BY 4.0"; g.appendChild(t); parent.appendChild(g);
+    const im = document.createElementNS(NS, "image"), s = 15;
+    im.setAttribute("href", href); im.setAttribute("width", s); im.setAttribute("height", s);
+    im.setAttribute("x", xr - t.getComputedTextLength() - 5 - s); im.setAttribute("y", y - s + 3); g.appendChild(im);
+    return g;
+  }
   // the organizations of a list of items ({dev, logo} or {m: {dev, logo}}), first appearance first
   const orgsOf = items => { const out = []; for (const it of items) { const o = it.m || it; if (!out.some(x => x.dev === o.dev)) out.push({ dev: o.dev, logo: o.logo }); } return out; };
-  window.CHARTS = { ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter };
+  window.CHARTS = { ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, mark };
 })();
