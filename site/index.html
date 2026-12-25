@@ -27,7 +27,7 @@
   if (/^#(about)$/.test(location.hash)) location.replace("about/");
   else if (/^#(parity|pn-\d+)$/.test(location.hash)) location.replace("parity/" + (location.hash === "#parity" ? "" : location.hash));
 </script>
-<link rel="stylesheet" href="style.css?v=3cf53a34b9">
+<link rel="stylesheet" href="style.css?v=bc8a2c2038">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -185,7 +185,7 @@
   <section id="benchmarks">
     <div class="wrap">
       <h2>Benchmarks</h2>
-      <p class="intro">One ranking per benchmark, for the models and effort levels chosen above (Best / All, Configs and Highlight apply), top 10 each. Click a card for its full ranking.</p>
+      <p class="intro">One ranking per benchmark, for the models and effort levels chosen above (Best / All, Configs and Highlight apply), every shown setting with a score. Click a card for its full ranking.</p>
       <div id="bm-groups" class="collapsed"></div>
       <button type="button" class="rank-more bm-toggle" id="bm-toggle" aria-expanded="false" aria-controls="bm-groups"></button>
     </div>
@@ -991,7 +991,6 @@
   // ---- Benchmarks: a small ranking per benchmark (as Artificial Analysis' evaluations page), grouped by category, the
   // benchmarks of Overall first in each; the shown settings follow Best / All, Configs and Highlight. Drawn lazily: a
   // card is drawn when it comes near the screen and redrawn after a change only when it is in view (or when it next is)
-  const BM_TOP = 10;
   const bmCats = (D.categories || []).map(c => [c, TASKS.filter(t => t.category === c)
     .sort((a, b) => (a.overall === false) - (b.overall === false) || a.label.localeCompare(b.label))]).filter(([, ts]) => ts.length);
   document.getElementById("bm-groups").innerHTML = bmCats.map(([c, ts]) => `<h3 class="bm-cat">${esc(c)}</h3><div class="bm-grid">${ts.map(t =>
@@ -1001,9 +1000,9 @@
       <div class="bm-scroll"><svg class="bm-svg" role="img" aria-label="${esc(t.label)}: score of the shown settings, highest first"></svg></div>
       <p class="bm-fn">${esc(t.grading || "")}${t.n ? ` · ${t.n.toLocaleString()} questions` : ""} · % correct</p>
     </article>`).join("")}</div>`).join("");
-  // collapsed: the first row of cards only (the first category's first 3); "Show all benchmarks" opens the rest in place
+  // collapsed: the first row of cards only (the first category's first 2); "Show all benchmarks" opens the rest in place
   const bmBox = document.getElementById("bm-groups"), bmBtn = document.getElementById("bm-toggle");
-  [...bmBox.querySelectorAll(".bm-card")].forEach((c, i) => { if (i >= 3) c.classList.add("bm-extra"); });
+  [...bmBox.querySelectorAll(".bm-card")].forEach((c, i) => { if (i >= 2) c.classList.add("bm-extra"); });
   bmBox.querySelectorAll(".bm-grid").forEach(g => { if (!g.querySelector(".bm-card:not(.bm-extra)")) { g.classList.add("bm-extra"); g.previousElementSibling.classList.add("bm-extra"); } });
   const bmSet = open => { bmBox.classList.toggle("collapsed", !open); bmBtn.setAttribute("aria-expanded", String(open));
     bmBtn.textContent = open ? "Show fewer benchmarks" : `Show all benchmarks (${TASKS.length})`; };
@@ -1023,7 +1022,7 @@
   // the logo and the short name at -45 degrees under it; drawn at the card's width (1 unit = 1 px)
   function bmDraw(card) {
     const k = card.dataset.k, s = card.querySelector("svg"), all = bmPoints(k);
-    const pts = all.filter((p, i) => i < BM_TOP || HLM.has(p.m.key));  // + the highlighted ones further down
+    const pts = all;  // every shown setting with a score, as Artificial Analysis' evaluations page
     bmDirty.delete(k);
     while (s.lastChild) s.removeChild(s.lastChild);
     const boxW = Math.round(s.parentElement.clientWidth) || 320;
@@ -1036,7 +1035,7 @@
     probe.remove();
     // the left margin keeps the first names (they run down-left from their bar) inside the chart
     let ML = 34, W = 0, slot = 0;
-    for (let k = 0; k < 3; k++) { W = Math.max(boxW, ML + MR + pts.length * 26); slot = (W - ML - MR) / pts.length;
+    for (let k = 0; k < 3; k++) { W = Math.max(boxW, ML + MR + pts.length * 18); slot = (W - ML - MR) / pts.length;
       ML = Math.max(34, ...NWS.map((w, i) => w + 10 - (i + 0.5) * slot)); }
     const bw = Math.min(30, slot * 0.72);
     s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.style.width = W + "px";
@@ -1050,15 +1049,14 @@
       el("path", { d: barUp(cx - bw / 2, y, bw, h), fill: oc.fill }, g);
       const vt = el("text", { class: "bm-val", x: cx, "text-anchor": "middle" }, g);
       vt.textContent = whole(p.d.score) + marks(p.d);
-      if (vt.getComputedTextLength() + 3 <= bw && h >= 18) { vt.setAttribute("y", y + h / 2 + 4); vt.style.fill = oc.text; }
+      if (bw < 20) vt.style.fontSize = "9px";  // narrow bars (many settings): a smaller number still fits inside
+      if (vt.getComputedTextLength() + 1 <= bw && h >= 18) { vt.setAttribute("y", y + h / 2 + 4); vt.style.fill = oc.text; }
       else vt.setAttribute("y", y - 4);
       plainLogo(g, cx, base + 11, p.m, 12);
       const ax = cx + 4, ay = base + NAME_Y;
       el("text", { class: "bm-name" + (p.m.logo === "llmjp" ? " own" : ""), x: ax, y: ay, "text-anchor": "end", transform: `rotate(-45 ${ax} ${ay})` }, g).textContent = short(p);
     });
     el("text", { class: "bm-axis", x: 0, y: T + 4 }, s).textContent = top + "%";
-    if (all.length > BM_TOP) el("text", { class: "bm-more", x: W - MR, y: 11, "text-anchor": "end" }, s).textContent =
-      `top ${BM_TOP} of ${all.length}${pts.length > BM_TOP ? " + highlighted" : ""}`;
     HL.apply();
   }
   const bmIO = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => {

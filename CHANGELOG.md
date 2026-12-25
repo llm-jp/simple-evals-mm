@@ -25,8 +25,8 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   line of description, the chart, a footnote (what is averaged, the effort rule, the data date) beside Share /
   Download, and its own controls (Cost / Output tokens, Log / Linear, benchmark curves) at its top right. Charts use
   the card's width on wide screens; Explore shows three benchmark cards per row from 1560 px. A "Benchmarks" section
-  (last before Citation) gives each of the benchmarks a small upright ranking (top 10, same look as the Ranking card)
-  grouped by category, collapsed to the first row until "Show all benchmarks" (`bm=all` in shared links); a card opens
+  (last before Citation) gives each of the benchmarks a small upright ranking (every shown setting, same look as the
+  Ranking card, two cards per row) grouped by category, collapsed to the first row until "Show all benchmarks" (`bm=all` in shared links); a card opens
   the full ranking of its benchmark. The small charts are drawn when they come into view.
 - Leaderboard spec: a model row's `superseded_by: <model key>` marks an older version of another row. The Leaderboard
   pages leave it out of the default Configs selection (a tick or the All preset shows it; shared links keep it with
