@@ -535,6 +535,36 @@ def test_every_page_has_link_preview_tags(tmp_path):
         assert html.count(f"og-image.png?v={v}") == 2, page  # og:image and twitter:image
 
 
+def test_stamp_assets_versions_every_local_script_and_style(tmp_path):
+    """stamp_assets puts ?v=<content hash> on every local script / stylesheet of the stamped pages (subdirectory
+    pages link them as ../name), and each stamped URL names an existing file."""
+    import hashlib
+    import re
+    import shutil
+
+    from simple_evals_mm import leaderboard as lb
+
+    site = os.path.join(os.path.dirname(__file__), "..", "site")
+    out = tmp_path / "site"
+    shutil.copytree(site, out, ignore=shutil.ignore_patterns("results"))
+    for name in ("data.js", "trends.js", "analysis.js"):  # data files the build writes: any content will do
+        (out / name).write_text(f"// {name}\n", encoding="utf-8")
+    lb.stamp_assets(str(out))
+    for page in lb.STAMPED:
+        html = (out / page).read_text(encoding="utf-8")
+        urls = re.findall(r'(?:src|href)="([^":#]+\.(?:js|css)(?:\?v=[0-9a-f]+)?)"', html)
+        assert urls, page
+        for u in urls:
+            path, _, v = u.partition("?v=")
+            f = (out / page).parent / path
+            assert v, (page, u)
+            assert v == hashlib.sha256(f.read_bytes()).hexdigest()[:10], (page, u)
+    # idempotent
+    before = {p: (out / p).read_text(encoding="utf-8") for p in lb.STAMPED}
+    lb.stamp_assets(str(out))
+    assert before == {p: (out / p).read_text(encoding="utf-8") for p in lb.STAMPED}
+
+
 def test_subset_column_is_marked_and_left_out_of_aggregates(lb):
     """`subsets: {column: dataset}`: a text-only model's text-only version of a benchmark fills the column, marked,
     with no Overall, no parity, no task-set warning and no comparability column entry."""
