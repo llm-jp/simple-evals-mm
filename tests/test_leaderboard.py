@@ -781,10 +781,11 @@ def test_every_open_weight_model_on_the_site_has_its_size():
 
 
 
-def test_each_organisation_line_has_one_current_flagship():
-    """The SEM-ECI time charts show the flagship releases by default (Flagship / All models): each organisation's line
-    (developer x proprietary / open-weight, text-only models a line of their own) has exactly one current flagship;
-    an older flagship release is superseded by a flagship. data.js carries the same flags, and the Leaderboard's
+def test_each_organisation_line_has_at_most_one_current_flagship():
+    """The SEM-ECI time charts show the flagship releases by default (Flagship / All models): a flagship is the
+    developer's top model of its line (developer x proprietary / open-weight, text-only models a line of their own) at
+    its release, so a line has at most one current flagship (none when its top model is not evaluated); an older
+    flagship release is superseded by a flagship. data.js carries the same flags, and the Leaderboard's
     default Configs selection stays every model but older versions (Flagship is only a preset)."""
     import re
 
@@ -799,7 +800,7 @@ def test_each_organisation_line_has_one_current_flagship():
         lines.setdefault((m["dev"], m.get("type") == "proprietary", bool(m.get("text_only"))), []).append(m)
     for line, ms in lines.items():
         current = [m["key"] for m in ms if m.get("flagship") and not m.get("superseded_by")]
-        assert len(current) == 1, f"{line}: current flagships {current}"
+        assert len(current) <= 1, f"{line}: current flagships {current}"
     for m in models:
         if m.get("flagship") and m.get("superseded_by"):
             assert by_key[m["superseded_by"]].get("flagship"), f"{m['key']}: superseded by a model that is not a flagship"

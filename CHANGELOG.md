@@ -7,10 +7,13 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site: Qwen3.8 Flash is removed from the site (leaderboard rows, SEM-ECI, Parity); SEM-ECI and the data are rebuilt
+  without it.
 - Site: the SEM-ECI time charts (Leaderboard card and Trends) show each organisation's flagship releases as points by
   default ("Flagship / All models", `tf=all`); the proprietary and open-weight running bests are over every model.
-  Flagships are marked `flagship: true` in `site/leaderboard.yaml` (one per organisation and line, older releases
-  included; checked by a test); the Configs filter has a "Flagship" preset (not the default). The Trends page has a
+  Flagships are marked `flagship: true` in `site/leaderboard.yaml`: the developer's top model of that line at its
+  release, older releases included; a line whose top model is not evaluated has none (at most one current flagship
+  per line, checked by a test). The Configs filter has a "Flagship" preset (not the default). The Trends page has a
   new card, "SEM-ECI by model size": a running best per open-weight total-parameter band (at most 10B, 10-40B, over
   40B) and the proprietary running best as one line (their sizes are not published). The Configs filter has the same
   bands as presets (replacing "at most 100B"). Every open-weight model in the spec has `params` (total, active),
