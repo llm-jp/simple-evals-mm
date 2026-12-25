@@ -17,9 +17,8 @@ version does not decide whether two results are comparable: `sem jobs compare` d
   anchor's capability is fitted on the benchmarks it has.
 - Removed: the Analysis page (`site/analysis.html`) and `sem site analysis`.
 - Site: the charts state their conclusion. The cost (or output tokens) vs score chart draws the Pareto frontier (the
-  settings shown that no other beats with a score as high for a cost as low) as a step line, with the unreached
-  region beyond it lightly shaded, and names only the frontier's settings, the top 5 and LLM-jp's (the others on
-  hover). Trends' SEM-ECI by release date draws the running best of proprietary and of open-weight models, shades the
+  settings shown that no other beats with a score as high for a cost as low) as a step line, and names only the
+  frontier's settings, the top 5 and LLM-jp's (the others on hover). Trends' SEM-ECI by release date draws the running best of proprietary and of open-weight models, shades the
   gap between them and states it in the chart (with the delay in months when it can be told); it names the models
   that set a new best and LLM-jp's. The ranking marks open-weight models with a small "open" tag and puts LLM-jp's
   names in bold.

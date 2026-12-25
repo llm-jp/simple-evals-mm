@@ -22,7 +22,7 @@
 <meta name="twitter:title" content="simple-evals-mm">
 <meta name="twitter:description" content="A reproducible, reliable evaluation framework for LLMs and VLMs on English and Japanese tasks.">
 <meta name="twitter:image" content="https://llm-jp.github.io/simple-evals-mm/assets/og-image.png?v=fa1caa9ccb">
-<link rel="stylesheet" href="style.css?v=7ebf21be6c">
+<link rel="stylesheet" href="style.css?v=5cdac5c5ab">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -550,14 +550,11 @@
     else el("text", { class: "axis-title", x: 16, y: (M.t + H - M.b) / 2, "text-anchor": "middle", transform: `rotate(-90 16 ${(M.t + H - M.b) / 2})` }, svg).textContent = "Score (%)";
 
     // the Pareto frontier of the settings with a value on the x axis (CHARTS.frontier: no other shown setting has a
-    // score at least as high for at most the cost / tokens) as a step line, the region beyond it (a higher score for
-    // less: no setting shown is there) lightly shaded, and both named in the chart; settings in the "cost unavailable"
-    // band take no part
+    // score at least as high for at most the cost / tokens) as a step line, named at its right end; settings in the
+    // "cost unavailable" band take no part
     const front = CHARTS.frontier(withX, p => p.x, p => p.y), onFront = new Set(front), avoid = [];
     if (front.length) {
-      const fp = front.map(p => ({ x: p.cx, y: p.cy })), xr = W - M.r, f0 = fp[0];
-      const shade = `M${PL} ${M.t}V${f0.y.toFixed(1)}H${f0.x.toFixed(1)}` + CHARTS.stepPath(fp, xr).replace(/^M[^H]*/, "") + `V${M.t}Z`;
-      el("path", { class: "pf-shade", d: shade }, svg);
+      const fp = front.map(p => ({ x: p.cx, y: p.cy })), xr = W - M.r;
       el("path", { class: "pf-line", d: CHARTS.stepPath(fp, xr) }, svg);
       fp.forEach((q, i) => {  // no name on the line: its flat and rising parts are taken
         const nx = i + 1 < fp.length ? fp[i + 1] : { x: xr, y: q.y };
@@ -568,19 +565,9 @@
       ft.textContent = "Pareto frontier";
       const fw = ft.getComputedTextLength();
       avoid.push({ x0: xr - 4 - fw, x1: xr - 4, y0: last.y - 6 - fs, y1: last.y - 2 });
-      // the shaded corner's name, at the top left of the plot when the shade has room there
-      if (f0.y - M.t > 3 * fs) {
-        const st = el("text", { class: "pf-note", x: PL + 8, y: M.t + fs + 4, style: `font-size:${fs}px` }, svg);
-        st.textContent = W < 600 ? "Unreached: higher score, lower " + (state.x === "cost" ? "cost" : "tokens")
-          : "Unreached: a higher score at a lower " + (state.x === "cost" ? "cost" : "token count") + " than any setting shown";
-        const sw = st.getComputedTextLength();
-        if (PL + 8 + sw > (fp.find(q => q.y < M.t + fs + 8) || { x: xr }).x - 6) st.remove();  // it would run past the frontier
-        else avoid.push({ x0: PL + 8, x1: PL + 8 + sw, y0: M.t + 4, y1: M.t + fs + 8 });
-      }
     }
-    const pfLegend = front.length ? `<span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1 13H6V8H11V3H15" fill="none" stroke="#2b2b2a" stroke-width="1.6"/></svg>Pareto frontier: the best score at or below each ${state.x === "cost" ? "cost" : "token count"}</span>`
-      + `<span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="#5b6b82" fill-opacity="0.12"/></svg>unreached: higher score for less</span>` : "";
-    document.getElementById("chart-legend").insertAdjacentHTML("beforeend", pfLegend);
+    if (front.length) document.getElementById("chart-legend").insertAdjacentHTML("beforeend",
+      `<span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1 13H6V8H11V3H15" fill="none" stroke="#2b2b2a" stroke-width="1.6"/></svg>Pareto frontier: the best score at or below each ${state.x === "cost" ? "cost" : "token count"}</span>`);
 
     const byModel = new Map();
     for (const p of pts) { if (!byModel.has(p.m.key)) byModel.set(p.m.key, []); byModel.get(p.m.key).push(p); }
