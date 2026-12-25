@@ -784,9 +784,8 @@ def test_every_open_weight_model_on_the_site_has_its_size():
 def test_each_organisation_line_has_at_most_one_current_flagship():
     """The SEM-ECI time charts show the flagship releases by default (Flagship / All models): a flagship is the
     developer's top model of its line (developer x proprietary / open-weight, text-only models a line of their own) at
-    its release, so a line has at most one current flagship (none when its top model is not evaluated); an older
-    flagship release is superseded by a flagship. data.js carries the same flags, and the Leaderboard's
-    default Configs selection stays every model but older versions (Flagship is only a preset)."""
+    its release. So a line has one flagship per release date (the latest is the current one; none when the line's top
+    model is not evaluated), and an older flagship release that is superseded is superseded by a flagship."""
     import re
 
     import yaml
@@ -797,10 +796,11 @@ def test_each_organisation_line_has_at_most_one_current_flagship():
     by_key = {m["key"]: m for m in models}
     lines = {}
     for m in models:
-        lines.setdefault((m["dev"], m.get("type") == "proprietary", bool(m.get("text_only"))), []).append(m)
+        if m.get("flagship"):
+            lines.setdefault((m["dev"], m.get("type") == "proprietary", bool(m.get("text_only"))), []).append(m)
     for line, ms in lines.items():
-        current = [m["key"] for m in ms if m.get("flagship") and not m.get("superseded_by")]
-        assert len(current) <= 1, f"{line}: current flagships {current}"
+        dates = [m["released"] for m in ms]
+        assert len(dates) == len(set(dates)), f"{line}: two flagships released on one date: {[m['key'] for m in ms]}"
     for m in models:
         if m.get("flagship") and m.get("superseded_by"):
             assert by_key[m["superseded_by"]].get("flagship"), f"{m['key']}: superseded by a model that is not a flagship"

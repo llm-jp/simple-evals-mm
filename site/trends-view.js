@@ -17,6 +17,8 @@
   const ALLS = Object.values(IDXS).flatMap(x => x.settings);  // every setting of every index (organizations, colours)
   const name = s => `${s.model} (${s.label})`;
   const idxName = () => ik === "all" ? "SEM-ECI" : `SEM-ECI (${T.label})`;
+  // the charts' titles in plain words (the index's name is in the subtitle and the axis)
+  const ttl = s => `AI capability ${s}` + (ik === "all" ? "" : ` · ${T.label}`);
   // organization colours: the site's organization palette (logos.js, charts.js)
   const orgs = CHARTS.orgsOf(ALLS);
   // the Configs filter (charts.js, as on the leaderboard: same presets, same ids, same off= in the URL). It only hides
@@ -38,7 +40,7 @@
   function marker(parent, x, y, s, r = 11) {
     const g = el("g", {transform: `translate(${x} ${y})`, class: "mk", "data-org": s.dev, "data-model": s.model_key}, parent);
     el("circle", {r, fill: "transparent"}, g);
-    CHARTS.dot(g, 0, 0, s.logo, {r: Math.max(4.5, r * 0.5)});
+    CHARTS.dot(g, 0, 0, s.logo, {r: Math.max(4.5, r * 0.5), hollow: !!s.text_only && ik === "all"});  // hollow: a text-only model's All
     return g;
   }
   // the organization / model highlighted on every chart (hover an organization, click to keep it; hover a point)
@@ -54,7 +56,7 @@
         + `<div class="tt-row"><span>${esc(idxName())}</span><b>${s.index.toFixed(1)}</b></div>`
         + (s.lo != null ? `<div class="tt-row"><span>90% interval</span><b>${s.lo.toFixed(1)} – ${s.hi.toFixed(1)}</b></div>` : "")
         + `<div class="tt-row"><span>Released</span><b>${esc(s.released || "–")}</b></div>`
-        + (s.text_only ? `<div class="tt-row"><span>Text-only model</span><b>Text index only</b></div>` : "") + (extra || "");
+        + (s.text_only ? `<div class="tt-row"><span>Text-only model</span><b>${ik === "all" ? "All from the text questions" : "text questions only"}</b></div>` : "") + (extra || "");
       tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 240) + "px"; tip.style.top = (e.clientY + 14 + scrollY) + "px";
     });
     if (byModel) {  // the model's other points stay dark
@@ -127,7 +129,7 @@
   function wrapText(t, n) { const out = []; let line = ""; for (const w of t.split(" ")) { if (line && (line + " " + w).length > n) { out.push(line); line = w; } else line = line ? line + " " + w : w; } if (line) out.push(line); return out; }
   function drawTime() {
     const svg = document.getElementById("c-time"); clear(svg);
-    document.getElementById("time-title").textContent = `${idxName()} vs. release date`;
+    document.getElementById("time-title").textContent = ttl("over time");
     document.getElementById("time-cap").innerHTML = CHARTS.eciSub(T, ik, "docs/?p=docs%2Fresults%2Fsem-eci.md#method");  // each model at its best setting
     const best = Object.values(S.filter(vis).reduce((a, s) => { if (s.released && (!a[s.model_key] || s.index > a[s.model_key].index)) a[s.model_key] = s; return a; }, {}));
     const fP = CHARTS.frontier(best.filter(isProp), s => Date.parse(s.released), s => s.index);
@@ -152,7 +154,7 @@
     const d0 = new Date(t0); for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + step))
       el("text", {x: sx(d.getTime()), y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toISOString().slice(0, 7));
     const ay = nw ? 11 : 14;
-    el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "SEM-ECI");
+    el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "Capability index (SEM-ECI)");
     el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
     // the two running bests as step lines to the right edge, named at their right ends
     const xe = W - M.r, toXY = f => f.map(s => ({x: sx(Date.parse(s.released)), y: sy(s.index)})), pP = toXY(fP), pO = toXY(fO), avoid = [];
@@ -360,7 +362,7 @@
   if (window.LB_STATE) applyLB(window.LB_STATE, false);  // the Leaderboard rendered first
   drawTime(); drawRank(); bench();
   // Share and Download graph (PNG / SVG) under each chart, section links (share.js)
-  SHARE.bar(document.getElementById("time-fn"), { id: "c-time", name: "sem-eci-over-time", svg: "c-time", card: "time-card", title: "SEM-ECI (simple-evals-mm ECI) over time" });
+  SHARE.bar(document.getElementById("time-fn"), { id: "c-time", name: "sem-eci-over-time", svg: "c-time", card: "time-card", title: "AI capability over time (SEM-ECI)" });
   if (document.getElementById("c-rank")) SHARE.bar(document.getElementById("eci-rank-fn"), { id: "c-rank", name: "sem-eci-intervals", svg: "c-rank", card: "eci-rank-card", title: "SEM-ECI (simple-evals-mm ECI) with 90% intervals" });
   if (document.getElementById("c-bench")) SHARE.bar(document.getElementById("bench-fn"), { id: "c-bench", name: "sem-eci-vs-benchmark", svg: "c-bench", card: "bench-card",
     title: "Benchmark score vs SEM-ECI (simple-evals-mm ECI)" });  // the chart's own legend names the benchmarks

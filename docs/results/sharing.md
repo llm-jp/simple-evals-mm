@@ -50,7 +50,7 @@ model rows; a row has one or more settings, the lowest effort first, and the pag
 all). A model row with `superseded_by: <model key>` is an older version of that row: the Leaderboard pages (ranking,
 charts, table, All results) leave it out of the default Configs selection ("Older versions hidden by default"; a
 tick or the All preset shows it, and a shared link keeps it with `on=`), while Trends, Parity and the Leaderboard's
-"SEM-ECI over time" card show every model.
+"AI progress" card show every model.
 A row with `flagship: true` is the developer's top model of that line (proprietary / open-weight; text-only models a
 line of their own) at its release; a line whose top model we have not evaluated has no flagship point. The SEM-ECI
 time charts (the Leaderboard card and Trends) show the flagship releases as points by default ("Flagship / All
