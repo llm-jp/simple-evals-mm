@@ -209,12 +209,12 @@
     render();
     return { render };
   }
-  // the site's mark (logo + "simple-evals-mm · CC BY 4.0") inside a chart, its right end at (xr, y): part of the
+  // the site's mark (logo + "simple-evals-mm") inside a chart, its right end at (xr, y): part of the
   // chart, so the card's title has the whole width and a downloaded image carries the mark
   function mark(parent, xr, y, href) {
     const g = document.createElementNS(NS, "g"); g.setAttribute("class", "chart-mark"); g.setAttribute("aria-hidden", "true");
     const t = document.createElementNS(NS, "text"); t.setAttribute("x", xr); t.setAttribute("y", y); t.setAttribute("text-anchor", "end");
-    t.textContent = "simple-evals-mm · CC BY 4.0"; g.appendChild(t); parent.appendChild(g);
+    t.textContent = "simple-evals-mm"; g.appendChild(t); parent.appendChild(g);
     const im = document.createElementNS(NS, "image"), s = 15;
     im.setAttribute("href", href); im.setAttribute("width", s); im.setAttribute("height", s);
     im.setAttribute("x", xr - t.getComputedTextLength() - 5 - s); im.setAttribute("y", y - s + 3); g.appendChild(im);
@@ -266,7 +266,7 @@
     return [
       `The capability index (SEM-ECI) puts every model on one scale, as Epoch AI's Capabilities Index does. It is fitted with item response theory on the ${q} questions of the ${n} default benchmarks: each question gets a difficulty and a discrimination (how well it separates the models), each model a capability, all estimated together from which model answered which question correctly.`,
       `Unlike a mean of scores, saturated benchmarks do not squeeze the differences together, and a model that was not run on every benchmark still gets a value from the questions it answered. The scale is fixed by two anchors: GPT-6 Astra (max) = 150 and Qwen3.5-9B = 100.`,
-      `Text-only models are estimated from the questions without images (hollow points). The lines are the running best of the proprietary and of the open-weight models by release date; the gap at the right end is between the two.`,
+      `Text-only models are estimated from the questions without images. The lines are the running best of the proprietary and of the open-weight models by release date; the gap at the right end is between the two.`,
       `Full method, with the 90% intervals: <a href="${docs}">SEM-ECI in the docs</a>. Data as of ${updated}.`];
   }
   window.CHARTS = { info, eciHow, BANDS, band, eciSub, ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
