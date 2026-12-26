@@ -1002,8 +1002,6 @@ sup.ovf { color: var(--text-muted); cursor: help; margin-left: 1px; }
 .tr-chart .gap-brk { fill: none; stroke: var(--text-secondary); stroke-width: 1.2; }
 .tr-chart text.gap-val { fill: var(--text-primary); font-weight: 700; font-size: 12.5px; }
 .tr-chart text.fr-name { fill: var(--text-secondary); font-size: 12px; font-weight: 600; font-style: italic; paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
-.tr-chart text.gap-head { fill: var(--text-primary); font-size: 13.5px; font-weight: 700; }
-.tr-chart text.gap-sub { fill: var(--text-secondary); font-size: 12px; }
 .tr-legend-h { font-size: 12px; color: var(--text-muted); font-family: var(--mono); margin: 10px 0 0; }
 .tr-legend { display: flex; gap: 2px 10px; font-size: 13px; color: var(--text-secondary); margin: 8px 0 0; flex-wrap: wrap; }
 .tr-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -1054,8 +1052,6 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
 .lb-sec-head h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--fs-h2); }
 .more-link { font-weight: 600; font-size: 15px; white-space: nowrap; }
 .cc-more { margin: var(--s1) 0 0; font-size: 13px; color: var(--text-muted); }
-.size-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-secondary); }
-.size-legend span { display: inline-flex; align-items: center; gap: 6px; }
 /* a text-only model's SEM-ECI All (estimated from its text questions): a small tag in the ranking and the table */
 .rank-name .rank-tag { font-size: 10px; font-weight: 400; fill: var(--text-muted); font-style: italic; }
 .effort-tag.to-tag { font-style: italic; }

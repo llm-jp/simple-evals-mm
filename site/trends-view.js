@@ -122,7 +122,6 @@
     const sub = `best proprietary ${p.index.toFixed(1)} (${p.model}) vs best open-weight ${o.index.toFixed(1)} (${o.model})`;
     return { gap, head, sub };
   }
-  function wrapText(t, n) { const out = []; let line = ""; for (const w of t.split(" ")) { if (line && (line + " " + w).length > n) { out.push(line); line = w; } else line = line ? line + " " + w : w; } if (line) out.push(line); return out; }
   function drawTime() {
     const svg = document.getElementById("c-time"); clear(svg);
     document.getElementById("time-title").textContent = ttl("over time");
@@ -132,14 +131,10 @@
     const fO = CHARTS.frontier(best.filter(s => !isProp(s)), s => Date.parse(s.released), s => s.index);
     const G = gapText(fP, fO);
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg);
-    // the summary at the top left (phones: under the mark, wrapped)
-    const lines = G ? (nw ? [...wrapText(G.head, 44).map(t => [t, 1]), ...wrapText(G.sub + ".", 56).map(t => [t, 0])]
-                          : [[G.head, 1], [G.sub + ".", 0]]) : [];
-    const top0 = nw ? 40 : 18, T0 = top0 + lines.length * 16 + (lines.length ? 10 : 0);
+    const T0 = nw ? 40 : 18;  // no summary lines above the plot (the gap is the bracket at the right end)
     const H = (nw ? Math.round(W * 1.05) : 470) + (nw ? T0 - 36 : 0), M = nw ? {l: 42, r: 12, t: Math.max(36, T0), b: 44} : {l: 56, r: 118, t: Math.max(40, T0), b: 44};
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     CHARTS.mark(svg, W - (nw ? M.r : 24), 16, "../assets/llm-jp-logo.png");
-    lines.forEach(([t, b], i) => el("text", {class: b ? "gap-head" : "gap-sub", x: nw ? 12 : M.l, y: top0 + i * 16}, svg, t));
     const shownOrgs = new Set(best.map(s => s.dev));
     CHARTS.orgLegend(document.getElementById("tr-legend"), orgs.filter(o => shownOrgs.has(o.dev)), HL);
     if (!best.length) { el("text", {x: W / 2, y: H / 2, "text-anchor": "middle"}, svg, "No configuration selected (Configs)."); return; }
