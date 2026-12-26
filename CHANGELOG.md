@@ -7,6 +7,12 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site: calmer charts and tables, as Artificial Analysis: darker axes; the AI progress charts with a dot grid and
+  fewer ticks; the scatter's y axis ends just above the best score; no "Gap now" summary, size chart or chart
+  footnotes. Each chart and table ends with an expandable "How ... is calculated" / "How to read this table" (the
+  Overall benchmarks by category, attempts, failures, cost, the SEM-ECI method). Overall table scores in plain text
+  (the spread in the tooltip), numbers in the body font. The Progress page's method in short paragraphs with the
+  formula on its own line; no per-benchmark fit table.
 - Site: lighter cards: the scatter's title drops "per question" (the axis title keeps the unit) and loses its subtitle
   and the Pareto-frontier legend entry (the line stays, named in the chart); the AI progress time charts have no
   footnote.

@@ -128,6 +128,7 @@
     const svg = document.getElementById("c-time"); clear(svg);
     document.getElementById("time-title").textContent = ttl("over time");
     document.getElementById("time-cap").innerHTML = CHARTS.eciSub(T, ik, "docs/?p=docs%2Fresults%2Fsem-eci.md#method");  // each model at its best setting
+    CHARTS.info(document.getElementById("time-card"), "time-info", "How the capability index (SEM-ECI) is calculated", CHARTS.eciHow(T, "docs/?p=docs%2Fresults%2Fsem-eci.md#method", (window.LB || {}).updated || ""));
     const best = Object.values(S.filter(vis).reduce((a, s) => { if (s.released && (!a[s.model_key] || s.index > a[s.model_key].index)) a[s.model_key] = s; return a; }, {}));
     const fP = CHARTS.frontier(best.filter(isProp), s => Date.parse(s.released), s => s.index);
     const fO = CHARTS.frontier(best.filter(s => !isProp(s)), s => Date.parse(s.released), s => s.index);
@@ -154,8 +155,8 @@
       el("line", {class: "axis-line", x1: x, x2: x, y1: H - M.b, y2: H - M.b + 4}, svg);
       el("text", {x, y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toLocaleDateString("en-US", {month: "short", year: "2-digit", timeZone: "UTC"})); });
     const ay = nw ? 11 : 14;
-    el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "Capability index (SEM-ECI)");
-    el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
+    el("text", {class: "ax-title", x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "Capability index (SEM-ECI)");
+    el("text", {class: "ax-title", x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
     // the two running bests as step lines to the right edge, named at their right ends
     const xe = W - M.r, toXY = f => f.map(s => ({x: sx(Date.parse(s.released)), y: sy(s.index)})), pP = toXY(fP), pO = toXY(fO), avoid = [];
     for (const [fp, cls] of [[pP, "fr-prop"], [pO, "fr-open"]]) if (fp.length) {
@@ -198,12 +199,13 @@
   function drawRank() {
     if (!document.getElementById("c-rank")) return;
     const svg = document.getElementById("c-rank"), rows = S.filter(shown).sort((a, b) => b.index - a.index); clear(svg);
-    document.getElementById("eci-rank-fn").textContent = `${idxName()}: ${T.n_questions.toLocaleString()} questions of ${T.benchmarks.length} benchmarks · ${effAll ? "every effort level" : "each model at its best setting"} · ${rows.length} settings shown · data as of ${(window.LB || {}).updated || ""}`;
+    document.getElementById("eci-rank-fn").textContent = "";
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg), M = nw ? {l: 12, r: 44, t: 8, b: 34} : {l: 270, r: 60, t: 12, b: 34}, rh = nw ? 38 : 26, H = M.t + M.b + Math.max(1, rows.length) * rh;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r);
     el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg);
-    for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b}, svg); if (!nw || (v - ymin) % 20 === 0) el("text", {x: sx(v), y: H - M.b + 18, "text-anchor": "middle"}, svg, v); }
+    { const xs = []; for (let v = ymin; v <= ymax; v += 10) xs.push(v); dotGrid(svg, xs.map(sx), rows.map((_, i) => M.t + i * rh + rh / 2 + (nw ? 7 : 0)));
+      for (const v of xs) if (!nw || (v - ymin) % 20 === 0) { el("line", {class: "axis-line", x1: sx(v), x2: sx(v), y1: H - M.b, y2: H - M.b + 4}, svg); el("text", {x: sx(v), y: H - M.b + 18, "text-anchor": "middle"}, svg, v); } }
     rows.forEach((s, i) => {
       const y = M.t + i * rh + rh / 2 + (nw ? 7 : 0), c = colorOf(s);
       const lt = el("text", nw ? {class: "lbl", x: M.l, y: y - 13, "text-anchor": "start", "data-org": s.dev, "data-model": s.model_key}
@@ -254,7 +256,7 @@
   function bench() {
     syncURL();
     const svg = document.getElementById("c-bench"); if (!svg) return; clear(svg);
-    document.getElementById("bench-fn").textContent = `${pickedB.size} benchmark curve${pickedB.size === 1 ? "" : "s"} of ${idxName()} · ${effAll ? "every effort level" : "each model at its best setting"} · dots: the scores measured · data as of ${(window.LB || {}).updated || ""}`;
+    document.getElementById("bench-fn").textContent = "";
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg), H = nw ? Math.round(W * 1.05) : 460, M = nw ? {l: 40, r: 12, t: 16, b: 44} : {l: 56, r: 150, t: 20, b: 44};
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r), sy = v => H - M.b - v / 100 * (H - M.t - M.b);
@@ -263,7 +265,7 @@
     for (const v of by) if (v % 20 === 0) { el("line", {class: "axis-line", x1: M.l - 4, x2: M.l, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v + "%"); }
     el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg); el("line", {class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b}, svg);
     for (const v of bx) if ((v - ymin) % 20 === 0) { el("line", {class: "axis-line", x1: sx(v), x2: sx(v), y1: H - M.b, y2: H - M.b + 4}, svg); el("text", {x: sx(v), y: H - M.b + 20, "text-anchor": "middle"}, svg, v); }
-    el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, idxName());
+    el("text", {class: "ax-title", x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, idxName());
     const keys = [...pickedB], ends = [];
     for (const k of keys) {
       const cur = (T.curves[k] || []).filter(([x]) => x >= ymin && x <= ymax); if (!cur.length) continue;
