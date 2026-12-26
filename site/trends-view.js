@@ -148,7 +148,7 @@
     for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v); } el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg); el("line", {class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b}, svg);
     const step = nw ? 3 : 1;  // months between ticks
     const d0 = new Date(t0); for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + step))
-      el("text", {x: sx(d.getTime()), y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toISOString().slice(0, 7));
+      { el("line", {class: "grid", x1: sx(d.getTime()), x2: sx(d.getTime()), y1: M.t, y2: H - M.b}, svg); el("text", {x: sx(d.getTime()), y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toISOString().slice(0, 7)); }
     const ay = nw ? 11 : 14;
     el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "Capability index (SEM-ECI)");
     el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
@@ -255,7 +255,7 @@
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r), sy = v => H - M.b - v / 100 * (H - M.t - M.b);
     for (let v = 0; v <= 100; v += 20) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v + "%"); } el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg); el("line", {class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b}, svg);
-    for (let v = ymin; v <= ymax; v += 10) if (!nw || (v - ymin) % 20 === 0) el("text", {x: sx(v), y: H - M.b + 20, "text-anchor": "middle"}, svg, v);
+    for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b}, svg); if (!nw || (v - ymin) % 20 === 0) el("text", {x: sx(v), y: H - M.b + 20, "text-anchor": "middle"}, svg, v); }
     el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, idxName());
     const keys = [...pickedB], ends = [];
     for (const k of keys) {

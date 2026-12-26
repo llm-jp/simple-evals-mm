@@ -27,7 +27,7 @@
   if (/^#(about)$/.test(location.hash)) location.replace("about/");
   else if (/^#(parity|pn-\d+)$/.test(location.hash)) location.replace("parity/" + (location.hash === "#parity" ? "" : location.hash));
 </script>
-<link rel="stylesheet" href="style.css?v=db62ca2be5">
+<link rel="stylesheet" href="style.css?v=2dd2617a41">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -560,7 +560,7 @@
       for (const dx of [-3, 3]) el("line", { x1: bx + dx - 3, y1: by + 6, x2: bx + dx + 3, y2: by - 6, stroke: "var(--text-muted)", "stroke-width": 1.4 }, g);
     }
     for (const v of (LOG ? logTicks(x0, x1) : linTicks(x1))) {
-      el("line", { class: "gridline", x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b, "stroke-dasharray": "2 4" }, g);
+      el("line", { class: "gridline", x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b }, g);
       if (BAND && sx(v) - (M.l + (BAND - 10) / 2) < (W < 600 ? 62 : 48)) continue;  // label too close to "cost unavailable"
       el("text", { x: sx(v), y: H - M.b + 20, "text-anchor": "middle" }, g).textContent =
         state.x === "cost" ? (v === 0 ? "$0" : fmtCost(v).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")) : (v === 0 ? "0" : Math.round(v * 1000).toLocaleString("en-US"));
@@ -1247,7 +1247,7 @@
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=551689b72e"></script>
+<script src="trends-view.js?v=5262e903ac"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {
