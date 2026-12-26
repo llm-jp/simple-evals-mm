@@ -7,6 +7,11 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Explore: HakushoBench's question pages showed another question's text and image. The row map was built at our
+  pinned revision when the viewer's revision could not be read, and the viewer serves a newer revision with another
+  row order. Now an id-column dataset's row map is built only at the revision the viewer serves (else the dataset falls
+  back to a link), and the page checks the row's id, looking the task up by its id when the row moved.
+
 ## v0.8.0 - 2026-12-26
 
 A minor release: 18 new datasets (long context, multi-turn, multi-image, PDF and document parsing, knowledge,

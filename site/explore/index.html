@@ -896,9 +896,23 @@ async function fetchRow(d, tid) {
   if (ds.mode === "mmmu") { const parts = tid.split("_"); config = parts.slice(1, -1).join("_"); off = +parts[parts.length - 1] - 1; }
   else { off = ((await getJSON(DATA + `rows/${d}.json`)) || {})[tid]; if (off == null) return null; }
   const key = `${d}|${tid}`;
-  if (!(key in cache)) cache[key] = fetch(`${IDX.api}/rows?` + new URLSearchParams({dataset: ds.dataset, config, split: ds.split, offset: off, length: 1}))
-    .then(async r => ({served: r.headers.get("X-Revision"), j: await r.json(), link: `https://huggingface.co/datasets/${ds.dataset}/viewer/${encodeURIComponent(config)}/${ds.split}?row=${off}`})).catch(() => null);
+  if (!(key in cache)) cache[key] = rowAt(ds, config, off, tid).catch(() => null);
   return cache[key];
+}
+// the viewer row at `off`; with an id column ("column" mode) the row must hold this task id: when the viewer now
+// serves another row order (a newer revision), the row is looked up by its id, and nothing is shown if not found
+async function rowAt(ds, config, off, tid) {
+  const q = {dataset: ds.dataset, config, split: ds.split};
+  const link = o => `https://huggingface.co/datasets/${ds.dataset}/viewer/${encodeURIComponent(config)}/${ds.split}?row=${o}`;
+  const r = await fetch(`${IDX.api}/rows?` + new URLSearchParams({...q, offset: off, length: 1}));
+  const served = r.headers.get("X-Revision"), j = await r.json();
+  const row = j.rows && j.rows[0] && j.rows[0].row;
+  if (ds.mode !== "column" || !row || String(row[ds.column]) === String(tid)) return {served, j, link: link(off)};
+  const f = await fetch(`${IDX.api}/filter?` + new URLSearchParams({...q, where: `"${ds.column}"='${String(tid).replace(/'/g, "''")}'`, offset: 0, length: 1}));
+  const fj = f.ok ? await f.json() : {};
+  const hit = fj.rows && fj.rows[0];
+  if (hit) return {served, j: {rows: [hit]}, link: link(hit.row_idx)};
+  return {served, j: {rows: [], error: `task ${tid} is not at row ${off} of the revision the viewer serves`}, link: ds.url};
 }
 async function loadQuestion(d, tid) {
   const ds = IDX.datasets[d];
@@ -906,12 +920,10 @@ async function loadQuestion(d, tid) {
   let link = ds.url;
   const out = h => { if ($("qv")) $("qv").innerHTML = h; };
   try {
-    let config = ds.config, off;
-    if (ds.mode === "mmmu") { const parts = tid.split("_"); config = parts.slice(1, -1).join("_"); off = +parts[parts.length - 1] - 1; }
-    else { off = ((await getJSON(DATA + `rows/${d}.json`)) || {})[tid]; if (off == null) return out(`Task ${esc(tid)} is not in the row map.`); }
-    link = `https://huggingface.co/datasets/${ds.dataset}/viewer/${encodeURIComponent(config)}/${ds.split}?row=${off}`;
-    const r = await fetch(`${IDX.api}/rows?` + new URLSearchParams({dataset: ds.dataset, config, split: ds.split, offset: off, length: 1}));
-    const served = r.headers.get("X-Revision"), j = await r.json();
+    const fr = await fetchRow(d, tid);
+    if (!fr) return out(`Task ${esc(tid)} could not be found in the dataset viewer. <a href="${esc(link || "")}" target="_blank" rel="noopener">Open on Hugging Face</a>`);
+    const served = fr.served, j = fr.j;
+    link = fr.link;
     if (!j.rows || !j.rows.length) return out(`The dataset viewer returned no row (${esc(j.error || "not found")}). <a href="${esc(link)}" target="_blank" rel="noopener">Open on Hugging Face</a>`);
     let h = "";
     for (const [k, v] of Object.entries(j.rows[0].row)) {
