@@ -7,6 +7,9 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site: lighter cards: the scatter's title drops "per question" (the axis title keeps the unit) and loses its subtitle
+  and the Pareto-frontier legend entry (the line stays, named in the chart); the AI progress time charts have no
+  footnote.
 - Site: plain-language names for SEM-ECI: "AI progress" (the Leaderboard section and the Trends page, now "Progress"
   in the navigation; the URL stays /trends/), chart titles "AI capability over time" / "AI capability by model size",
   and "Capability index (SEM-ECI)" for the axis, the score selector and the ranking card; the subtitle names SEM-ECI

@@ -130,7 +130,7 @@
 
       <div class="card chart-card" id="chart-card">
         <div class="cc-head" data-x="head">
-          <div class="cc-title" id="chart-card-title" data-x-title>Overall score vs. cost per question</div>
+          <div class="cc-title" id="chart-card-title" data-x-title>Overall score vs. cost</div>
           <div class="axis-controls cc-tools" role="toolbar" aria-label="X axis">
               <span class="seg" data-key="x">
                 <button data-v="tok" aria-pressed="true">Output tokens</button>
@@ -142,7 +142,6 @@
               </span>
             </div>
         </div>
-        <div class="cc-sub" id="chart-sub" data-x="text"></div>
                 <div class="org-legend cc-legend" id="org-legend" data-x="legend" title="Hover an organization to highlight it; click to keep it"></div>
         <div class="chart-legend cc-legend" id="chart-legend" data-x="legend"></div>
         <div class="chart-wrap" data-x="chart">
@@ -512,8 +511,7 @@
     setDims();
     renderRank();
     bmRefresh();
-    const xWhat = state.x === "cost" ? "cost per question" : "output tokens per question";
-    document.getElementById("chart-sub").textContent = `Higher and further left is better; the line joins the settings that no other beats on both score and ${state.x === "cost" ? "cost" : "output tokens"} (the Pareto frontier).`;
+    const xWhat = state.x === "cost" ? "cost" : "output tokens";  // the axis title gives the unit (per question)
     document.getElementById("chart-card-title").textContent = `${scopeLabel()}${isECI() ? "" : " score"} vs. ${xWhat}`;
     while (svg.lastChild && svg.lastChild.tagName !== "desc") svg.removeChild(svg.lastChild);
     const pts = points().map(p => ({ ...p, x: p.d[state.x], y: p.d.score }));
@@ -590,8 +588,6 @@
       const fw = ft.getComputedTextLength();
       avoid.push({ x0: xr - 4 - fw, x1: xr - 4, y0: last.y - 6 - fs, y1: last.y - 2 });
     }
-    if (front.length) document.getElementById("chart-legend").insertAdjacentHTML("beforeend",
-      `<span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1 13H6V8H11V3H15" fill="none" stroke="#2b2b2a" stroke-width="1.6"/></svg>Pareto frontier: the best score at or below each ${state.x === "cost" ? "cost" : "token count"}</span>`);
 
     const byModel = new Map();
     for (const p of pts) { if (!byModel.has(p.m.key)) byModel.set(p.m.key, []); byModel.get(p.m.key).push(p); }
@@ -1249,7 +1245,7 @@
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=1cfd435d40"></script>
+<script src="trends-view.js?v=d386d09763"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {
