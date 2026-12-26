@@ -7,7 +7,7 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
-- Site: chart tooltips show the model size (total and active parameters; "undisclosed" for proprietary models).
+- Site: chart tooltips show an open-weight model's size (total and active parameters) next to its developer.
 - Site: calmer charts and tables, as Artificial Analysis: darker axes; the AI progress charts with a dot grid and
   fewer ticks; the scatter's y axis ends just above the best score; no "Gap now" summary, size chart or chart
   footnotes. Each chart and table ends with an expandable "How ... is calculated" / "How to read this table" (the
