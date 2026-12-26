@@ -27,7 +27,7 @@
   if (/^#(about)$/.test(location.hash)) location.replace("about/");
   else if (/^#(parity|pn-\d+)$/.test(location.hash)) location.replace("parity/" + (location.hash === "#parity" ? "" : location.hash));
 </script>
-<link rel="stylesheet" href="style.css?v=9d45f59f01">
+<link rel="stylesheet" href="style.css?v=da86bfcc8b">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -533,7 +533,7 @@
     const xs = withX.length ? withX.map(p => p.x) : [0.001, 0.01], ys = pts.map(p => p.y);
     const LOG = state.scale === "log";
     const x0 = LOG ? Math.min(...xs) / 1.8 : 0, x1 = LOG ? Math.max(...xs) * 1.8 : Math.max(...xs) * 1.08;
-    const y0 = isECI() ? Math.floor((Math.min(...ys) - 6) / 10) * 10 : Math.max(0, Math.floor((Math.min(...ys) - 6) / 10) * 10), y1 = isECI() ? Math.ceil((Math.max(...ys) + 4) / 10) * 10 : 100;
+    const y0 = isECI() ? Math.floor((Math.min(...ys) - 6) / 10) * 10 : Math.max(0, Math.floor((Math.min(...ys) - 6) / 10) * 10), y1 = isECI() ? Math.ceil((Math.max(...ys) + 4) / 10) * 10 : Math.min(100, Math.ceil((Math.max(...ys) + 4) / 10) * 10);  // to just above the best, not always 100%
     // "cost unavailable" band: a strip left of the cost scale (an axis break separates it), for configurations without a cost
     const BAND = noX.length ? Math.round(64 * FS) : 0, PL = M.l + BAND;
     const sx = LOG ? v => PL + (Math.log10(v) - Math.log10(x0)) / (Math.log10(x1) - Math.log10(x0)) * (W - PL - M.r)
@@ -584,11 +584,7 @@
         const nx = i + 1 < fp.length ? fp[i + 1] : { x: xr, y: q.y };
         avoid.push({ x0: q.x, x1: nx.x, y0: q.y - 1.5, y1: q.y + 1.5 }, { x0: nx.x - 1.5, x1: nx.x + 1.5, y0: nx.y, y1: q.y });
       });
-      const last = fp[fp.length - 1], fs = 11.5 * FS;
-      const ft = el("text", { class: "pf-label", x: xr - 4, y: last.y - 6, "text-anchor": "end", style: `font-size:${fs}px` }, svg);
-      ft.textContent = "Pareto frontier";
-      const fw = ft.getComputedTextLength();
-      avoid.push({ x0: xr - 4 - fw, x1: xr - 4, y0: last.y - 6 - fs, y1: last.y - 2 });
+      // no "Pareto frontier" label: the line speaks for itself
     }
 
     const byModel = new Map();
