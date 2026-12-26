@@ -187,8 +187,8 @@ svg.chart { width: 100%; height: auto; display: block; font-family: inherit; }
 table.lb { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 table.lb th, table.lb td { padding: 12px 12px; text-align: right; white-space: nowrap; }
 table.lb th.mcell, table.lb td.mcell { text-align: left; }
-table.lb > thead > tr > th { background: var(--surface-2); color: var(--text-muted); font-family: var(--mono); font-weight: 500; font-size: 11px;
-  text-transform: uppercase; letter-spacing: .08em; line-height: 1.3; vertical-align: bottom; cursor: pointer; user-select: none;
+table.lb > thead > tr > th { background: var(--surface-2); color: var(--text-secondary); font-weight: 500; font-size: 12px;
+  letter-spacing: 0; line-height: 1.3; vertical-align: bottom; cursor: pointer; user-select: none;
   position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--line); }
 table.lb > thead > tr > th.sorted { color: var(--text-secondary); }
 table.lb > thead > tr > th.sorted::after { content: " \2193"; }
@@ -201,20 +201,16 @@ table.lb .logo svg { width: 15px; height: 15px; }
 table.lb .logo b { font-size: 13px; font-weight: 800; }
 /* rank: its own column (by the score shown, ties share a rank), the top three in gold / silver / bronze */
 table.lb th.rk, table.lb td.rk { width: 44px; min-width: 44px; max-width: 44px; box-sizing: border-box; padding-left: 6px; padding-right: 6px; text-align: center; }
-table.lb td.rk { font-family: var(--mono); font-size: 13px; color: var(--text-muted); }
-table.lb td.rk.top1 { color: var(--rank1); font-weight: 700; }
-table.lb td.rk.top2 { color: var(--rank2); font-weight: 700; }
-table.lb td.rk.top3 { color: var(--rank3); font-weight: 700; }
+table.lb td.rk { font-size: 13px; color: var(--text-muted); }
 /* the score: monospace in the accent colour; the % and the std small and muted */
-table.lb td.overall { font-family: var(--mono); }
-table.lb td.overall .sc { color: var(--score); font-weight: 600; font-size: 15px; }
+table.lb td.overall .sc { color: var(--text-primary); font-weight: 600; font-size: 14.5px; }
 table.lb td.overall .sc small { font-size: 11px; font-weight: 400; margin-left: 1px; opacity: .75; }
-table.lb td.overall sup.subset { color: var(--score); }
+table.lb td.overall sup.subset { color: var(--text-secondary); }
 /* the other numbers: monospace, muted */
-table.lb td.num { font-family: var(--mono); font-size: 13px; color: var(--text-muted); }
+table.lb td.num { font-size: 13.5px; color: var(--text-secondary); }
 .mname { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .mname .dev { font-weight: 400; font-size: 12px; color: var(--text-muted); margin-left: -2px; }
-.effort-tag { font-family: var(--mono); font-size: 11px; color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-weight: 500; }
+.effort-tag { font-size: 11px; color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-weight: 500; }
 .pm { color: var(--text-muted); font-size: 11px; }
 
 /* about */
@@ -686,7 +682,7 @@ table.ar th.ar-task a:hover { text-decoration: underline; }
 .tooltip .tt-name { display: flex; align-items: center; gap: 6px; }
 .tooltip .tt-name .logo { width: 18px; height: 18px; }
 #chart .mlabel { fill: var(--text-muted); }
-#chart .mlabel .eff { font-family: var(--mono); font-weight: 400; font-size: 0.92em; }
+#chart .mlabel .eff { font-weight: 400; font-size: 0.92em; }
 .leader { pointer-events: none; }
 @media (max-width: 760px) { .cc-title { font-size: 20px; } .cc-sub { font-size: 14px; } .cc-mark { font-size: 11px; } }
 .rank-scroll-wrap { position: relative; margin-top: 10px; }
@@ -793,14 +789,12 @@ section h3, #trends .tr-sec h3 { font-family: var(--font-display); font-weight: 
 .tr-sec { margin-top: var(--s6); }
 
 /* tables: a light bar under each score (its length = the score), lighter rules, a header that stays in view */
-table.lb td.overall { background-image: linear-gradient(var(--score-bar), var(--score-bar)); background-repeat: no-repeat;
-  background-position: right 12px bottom 7px; background-size: calc((100% - 24px) * var(--p, 0)) 3px; }
-:root { --score-bar: rgba(194, 65, 12, .22); --cell-bar: rgba(42, 120, 214, .22); }
+:root { --cell-bar: rgba(42, 120, 214, .22); }
 table.ar td.has-bar { background-image: linear-gradient(var(--cell-bar), var(--cell-bar)); background-repeat: no-repeat;
   background-position: center bottom 4px; background-size: calc(56px * var(--p, 0)) 2px; }  /* one length scale in every column */
 table.ar td.ar-best .v { background: rgba(255, 206, 82, 0.6); }
 table.ar thead th { background: var(--bg); }
-table.ar tr.ar-cat-row th { background: var(--surface-2); font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); }
+table.ar tr.ar-cat-row th { background: var(--surface-2); font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: var(--text-secondary); }
 /* wide screens: the leaderboard table needs no sideways scroll, so its header sticks under the page's nav */
 @media (min-width: 1000px) {
   #leaderboard .table-wrap { overflow: visible; }
@@ -993,7 +987,7 @@ sup.ovf { color: var(--text-muted); cursor: help; margin-left: 1px; }
 .tr-chart .lbl { fill: var(--text-muted); font-size: 12px; font-weight: 600; }
 /* names over grid lines: a halo in the chart's background */
 .tr-chart .lbl { paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
-.tr-chart .lbl .eff { fill: var(--text-muted); font-family: var(--mono); font-weight: 400; font-size: 11px; }
+.tr-chart .lbl .eff { fill: var(--text-muted); font-weight: 400; font-size: 11px; }
 .tr-chart .dot-grid circle { fill: var(--grid-dot); }
 .tr-chart .grid { stroke: var(--grid-dot); stroke-width: 1; stroke-dasharray: 2 3; }
 /* SEM-ECI over time: the running best of proprietary (solid) and open-weight (dashed) models, the gap at the right end */
@@ -1055,3 +1049,11 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
 /* a text-only model's SEM-ECI All (estimated from its text questions): a small tag in the ranking and the table */
 .rank-name .rank-tag { font-size: 10px; font-weight: 400; fill: var(--text-muted); font-style: italic; }
 .effort-tag.to-tag { font-style: italic; }
+
+/* notes under the tables: one line ("Notes"), opened on demand */
+.cc-notes { margin-top: var(--s2); }
+.cc-notes > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); user-select: none; }
+.cc-notes > summary::-webkit-details-marker { display: none; }
+.cc-notes > summary::before { content: "\25B8"; font-size: 11px; color: var(--text-muted); transition: transform .15s; }
+.cc-notes[open] > summary::before { transform: rotate(90deg); }
+.cc-notes > .note { margin-top: 6px; }
