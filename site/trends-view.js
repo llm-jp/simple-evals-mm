@@ -204,7 +204,8 @@
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r);
     el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg);
-    for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b}, svg); if (!nw || (v - ymin) % 20 === 0) el("text", {x: sx(v), y: H - M.b + 18, "text-anchor": "middle"}, svg, v); }
+    { const xs = []; for (let v = ymin; v <= ymax; v += 10) xs.push(v); dotGrid(svg, xs.map(sx), rows.map((_, i) => M.t + i * rh + rh / 2 + (nw ? 7 : 0)));
+      for (const v of xs) if (!nw || (v - ymin) % 20 === 0) { el("line", {class: "axis-line", x1: sx(v), x2: sx(v), y1: H - M.b, y2: H - M.b + 4}, svg); el("text", {x: sx(v), y: H - M.b + 18, "text-anchor": "middle"}, svg, v); } }
     rows.forEach((s, i) => {
       const y = M.t + i * rh + rh / 2 + (nw ? 7 : 0), c = colorOf(s);
       const lt = el("text", nw ? {class: "lbl", x: M.l, y: y - 13, "text-anchor": "start", "data-org": s.dev, "data-model": s.model_key}
