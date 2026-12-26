@@ -125,7 +125,7 @@ svg.chart { width: 100%; height: auto; display: block; font-family: inherit; }
 .axis-line { stroke: var(--axis); stroke-width: 1.3; shape-rendering: crispEdges; }
 .gridline { stroke: var(--grid-dot); stroke-width: 1; stroke-dasharray: 2 3; }
 .mlabel { fill: var(--text-primary); font-size: 12px; font-weight: 600; pointer-events: none; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
-.elabel { fill: var(--text-muted); font-size: 11px; pointer-events: none; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
+.elabel { fill: #3d3c38; font-size: 11px; pointer-events: none; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
 .note { font-size: 14px; color: var(--text-muted); margin: 8px 0 0; }
 .tooltip {
   position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
@@ -417,7 +417,7 @@ p.back a:hover { color: var(--text-primary); }
 
 /* organization legend of the leaderboard chart (and /trends): click to highlight, the others fade */
 .org-legend { display: flex; flex-wrap: wrap; gap: 2px 4px; flex-basis: 100%; }
-.org-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; padding: 3px 8px 3px 4px; border-radius: 999px; cursor: pointer; }
+.org-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; padding: 3px 8px 3px 4px; border-radius: 999px; cursor: pointer; }
 .org-btn:hover { background: var(--surface-2); }
 .org-btn[aria-pressed="true"] { border-color: var(--text-secondary); color: var(--text-primary); }
 .org-btn .logo { width: 18px; height: 18px; }
@@ -681,7 +681,7 @@ table.ar th.ar-task a:hover { text-decoration: underline; }
 .org-btn.dim { opacity: .45; }
 .tooltip .tt-name { display: flex; align-items: center; gap: 6px; }
 .tooltip .tt-name .logo { width: 18px; height: 18px; }
-#chart .mlabel { fill: var(--text-muted); }
+#chart .mlabel { fill: #3d3c38; }
 #chart .mlabel .eff { font-weight: 400; font-size: 0.92em; }
 .leader { pointer-events: none; }
 @media (max-width: 760px) { .cc-title { font-size: 20px; } .cc-sub { font-size: 14px; } .cc-mark { font-size: 11px; } }
@@ -705,7 +705,7 @@ table.ar th.ar-task a:hover { text-decoration: underline; }
 .chart-card .tr-chart { border: 0; border-radius: 0; background: none; }  /* Trends: the card is the frame */
 /* the scatter's Pareto frontier: a step line, named in the chart */
 #chart .pf-line { fill: none; stroke: var(--frontier); stroke-width: 1.6; stroke-linejoin: round; opacity: 0.75; pointer-events: none; }
-#chart .mlabel.pf { fill: var(--text-secondary); }
+#chart .mlabel.pf { fill: var(--text-primary); }
 /* the ranking: LLM-jp's names in bold */
 
 /* ======================================================================================================================
@@ -998,7 +998,7 @@ sup.ovf { color: var(--text-muted); cursor: help; margin-left: 1px; }
 .tr-legend-h { font-size: 12px; color: var(--text-muted); font-family: var(--mono); margin: 10px 0 0; }
 .tr-legend { display: flex; gap: 2px 10px; font-size: 13px; color: var(--text-secondary); margin: 8px 0 0; flex-wrap: wrap; }
 .tr-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.org-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; padding: 3px 8px 3px 4px; border-radius: 999px; cursor: pointer; }
+.org-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; padding: 3px 8px 3px 4px; border-radius: 999px; cursor: pointer; }
 .org-btn:hover { background: var(--surface-2); }
 .org-btn[aria-pressed="true"] { border-color: var(--text-secondary); color: var(--text-primary); }
 .tr-chart .faded { opacity: 0.12; transition: opacity .15s; }
