@@ -269,5 +269,11 @@
       `Text-only models are estimated from the questions without images. The lines are the running best of the proprietary and of the open-weight models by release date; the gap at the right end is between the two.`,
       `Full method, with the 90% intervals: <a href="${docs}">SEM-ECI in the docs</a>. Data as of ${updated}.`];
   }
-  window.CHARTS = { info, eciHow, BANDS, band, eciSub, ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
+  // a model's size for tooltips: "552B (8–16B active)", "27B", or "" when not published (proprietary models)
+  function paramsText(m) {
+    const p = m && m.params; if (!p || !p.total) return "";
+    const fmt = v => /^[\d.]+$/.test(v) && +v >= 1000 ? `${+(+v / 1000).toFixed(2)}T` : `${v}B`;  // 2800 -> 2.8T
+    return p.active && p.active !== p.total ? `${fmt(p.total)} (${fmt(p.active)} active)` : fmt(p.total);
+  }
+  window.CHARTS = { info, eciHow, paramsText, BANDS, band, eciSub, ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
 })();

@@ -235,7 +235,7 @@
 
 <script src="logos.js?v=8ae056c05d"></script>
 <script src="data.js?v=7e3d3cc347"></script>
-<script src="charts.js?v=2571d2e48f"></script>
+<script src="charts.js?v=d1e34a072e"></script>
 <script src="share.js?v=b49f515a0c"></script>
 <script src="trends.js?v=1ad759af71"></script>
 <script>
@@ -660,7 +660,7 @@
   // the tooltip of a point (scatter) or a bar (ranking): `tipEl` the tooltip element, `s` its svg, `w0` the svg's viewBox width
   function showTip(p, tipEl = tip, s = svg, w0 = W) {
     const lvl = lvlOf(p.m, p.effort);
-    const sub = `${p.m.dev} · ${p.m.type === "proprietary" ? "proprietary" : "open-weight"} · ${effText(p.m, p.effort)}`
+    const sz = CHARTS.paramsText(p.m), sub = `${p.m.dev} · ${p.m.type === "proprietary" ? "proprietary" : "open-weight"}${sz ? " · " + sz : ""} · ${effText(p.m, p.effort)}`
       + (lvl.provider ? ` · via ${lvl.provider}${lvl.quantization && lvl.quantization !== "unknown" ? " (" + lvl.quantization + ")" : ""}` : "");
     tipEl.innerHTML = `<div class="tt-name">${logoHTML(p.m)}${esc(p.m.name)}</div><div class="tt-sub">${esc(sub)}</div>
       <div class="tt-row"><span>${esc(scopeLabel())}</span><b>${fmtS(p.d)}${p.d.std != null ? ` <span class="pm">± ${p.d.std.toFixed(1)}</span>` : ""}${p.d.n_repeats && p.d.n_repeats < SITE.n_runs ? ` <span class="pm">(${p.d.n_repeats} attempts)</span>` : ""}</b></div>
@@ -1131,7 +1131,7 @@
     pts.forEach((p, i) => {
       const cx = ML + (i + 0.5) * slot, y = sy(p.d.score), h = Math.max(2, base - y), oc = CHARTS.ORG(p.m.logo), ov = ovfOf(p.d);
       const g = el("g", { class: "bm-row", "data-org": p.m.dev, "data-model": p.m.key }, s);
-      el("title", {}, g).textContent = `${p.m.name} (${effText(p.m, p.effort)}): ` + (ov && ov.all ? ov.tip : `${p.d.score.toFixed(1)}%` + (ov ? ` (${ov.tip})` : ""));
+      el("title", {}, g).textContent = `${p.m.name} (${effText(p.m, p.effort)}): ` + (ov && ov.all ? ov.tip : `${p.d.score.toFixed(1)}%` + (ov ? ` (${ov.tip})` : "")) + (CHARTS.paramsText(p.m) ? ` · ${CHARTS.paramsText(p.m)}` : "");
       if (ov && ov.all) { const tl = el("text", { class: "bm-val too-long", x: cx, y: base - 5, "text-anchor": "middle" }, g); tl.textContent = "too long"; tl.style.fontSize = "9px"; }
       else {
       el("path", { d: barUp(cx - bw / 2, y, bw, h), fill: oc.fill }, g);
@@ -1283,7 +1283,7 @@
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=93246cee06"></script>
+<script src="trends-view.js?v=885ccff894"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {

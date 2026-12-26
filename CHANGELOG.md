@@ -7,6 +7,7 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site: chart tooltips show an open-weight model's size (total and active parameters) next to its developer.
 - Site data: every row's SciCode-Verified (v2.3) and MDPBench (re-pinned) now come from the issue #292 reruns, so
   every column is comparable; MultiVerse is shown for the 11 open-weight settings run so far (not in the default
   set, not in SEM-ECI or Overall); the Inkling 2 Mini / Small MDPBench notes give the rerun's excluded trials (27: 24 crash, 3 cut off; 18 crash).
