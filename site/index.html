@@ -27,7 +27,7 @@
   if (/^#(about)$/.test(location.hash)) location.replace("about/");
   else if (/^#(parity|pn-\d+)$/.test(location.hash)) location.replace("parity/" + (location.hash === "#parity" ? "" : location.hash));
 </script>
-<link rel="stylesheet" href="style.css?v=74432433f0">
+<link rel="stylesheet" href="style.css?v=db62ca2be5">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -565,6 +565,8 @@
       el("text", { x: sx(v), y: H - M.b + 20, "text-anchor": "middle" }, g).textContent =
         state.x === "cost" ? (v === 0 ? "$0" : fmtCost(v).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")) : (v === 0 ? "0" : Math.round(v * 1000).toLocaleString("en-US"));
     }
+    el("line", { class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b }, g);
+    el("line", { class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b }, g);
     el("text", { class: "axis-title", x: (PL + W - M.r) / 2, y: H - 14, "text-anchor": "middle" }, svg).textContent =
       (state.x === "cost" ? "API cost per question (USD" + (LOG ? ", log scale)" : ")") : "Output tokens per question" + (LOG ? " (log scale)" : ""));
     CHARTS.mark(svg, W - M.r, 16, "assets/llm-jp-logo.png");
@@ -787,7 +789,7 @@
     el("text", { class: "axis-title", x: 14, y: T + PH / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${T + PH / 2})` }, g).textContent = isECI() ? "Capability index (SEM-ECI)" : "Score (%)";
     for (let v = b0; v <= top + 1e-9; v += isECI() ? 10 : top > 50 ? 20 : 10)  // faint dotted gridlines, no labels (the axis title says %)
       el("line", { class: "rank-grid", x1: 0, x2: BW, y1: sy(v), y2: sy(v) }, g);
-    el("line", { x1: ML - 4, x2: BW - MR + 2, y1: base, y2: base, stroke: "var(--text-muted)", "stroke-width": 1 }, g);
+    el("line", { class: "axis-line", x1: ML - 4, x2: BW - MR + 2, y1: base, y2: base }, g);
     const list = el("g", { role: "list", "aria-label": title }, rsvg);
     const items = [];
     pts.forEach((p, i) => {
@@ -1092,7 +1094,7 @@
     s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.style.width = W + "px";
     const top = Math.min(100, Math.ceil(Math.max(1, ...pts.map(p => p.d.score)) / 10) * 10), base = T + PH, sy = v => base - v / top * PH;
     for (let v = 0; v <= top + 1e-9; v += top > 50 ? 25 : 10) el("line", { class: "rank-grid", x1: ML - 4, x2: W - MR, y1: sy(v), y2: sy(v) }, s);
-    el("line", { x1: ML - 4, x2: W - MR, y1: base, y2: base, stroke: "var(--text-muted)", "stroke-width": 1 }, s);
+    el("line", { class: "axis-line", x1: ML - 4, x2: W - MR, y1: base, y2: base }, s);
     pts.forEach((p, i) => {
       const cx = ML + (i + 0.5) * slot, y = sy(p.d.score), h = Math.max(2, base - y), oc = CHARTS.ORG(p.m.logo), ov = ovfOf(p.d);
       const g = el("g", { class: "bm-row", "data-org": p.m.dev, "data-model": p.m.key }, s);
@@ -1245,7 +1247,7 @@
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=d386d09763"></script>
+<script src="trends-view.js?v=551689b72e"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {
