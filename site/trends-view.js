@@ -155,8 +155,8 @@
       el("line", {class: "axis-line", x1: x, x2: x, y1: H - M.b, y2: H - M.b + 4}, svg);
       el("text", {x, y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toLocaleDateString("en-US", {month: "short", year: "2-digit", timeZone: "UTC"})); });
     const ay = nw ? 11 : 14;
-    el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "Capability index (SEM-ECI)");
-    el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
+    el("text", {class: "ax-title", x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "Capability index (SEM-ECI)");
+    el("text", {class: "ax-title", x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
     // the two running bests as step lines to the right edge, named at their right ends
     const xe = W - M.r, toXY = f => f.map(s => ({x: sx(Date.parse(s.released)), y: sy(s.index)})), pP = toXY(fP), pO = toXY(fO), avoid = [];
     for (const [fp, cls] of [[pP, "fr-prop"], [pO, "fr-open"]]) if (fp.length) {
@@ -265,7 +265,7 @@
     for (const v of by) if (v % 20 === 0) { el("line", {class: "axis-line", x1: M.l - 4, x2: M.l, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v + "%"); }
     el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg); el("line", {class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b}, svg);
     for (const v of bx) if ((v - ymin) % 20 === 0) { el("line", {class: "axis-line", x1: sx(v), x2: sx(v), y1: H - M.b, y2: H - M.b + 4}, svg); el("text", {x: sx(v), y: H - M.b + 20, "text-anchor": "middle"}, svg, v); }
-    el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, idxName());
+    el("text", {class: "ax-title", x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, idxName());
     const keys = [...pickedB], ends = [];
     for (const k of keys) {
       const cur = (T.curves[k] || []).filter(([x]) => x >= ymin && x <= ymax); if (!cur.length) continue;

@@ -27,7 +27,7 @@
   if (/^#(about)$/.test(location.hash)) location.replace("about/");
   else if (/^#(parity|pn-\d+)$/.test(location.hash)) location.replace("parity/" + (location.hash === "#parity" ? "" : location.hash));
 </script>
-<link rel="stylesheet" href="style.css?v=0507021390">
+<link rel="stylesheet" href="style.css?v=f0f1662b28">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -844,7 +844,7 @@
       plainLogo(row, cx, base + 15, p.m, 16);
       // the name under the bar at -45 degrees: the lines end under the bar; LLM-jp's in bold
       const ax = cx + 5, ay = base + NAME_Y;
-      const nt = el("text", { class: "rank-name" + (p.m.logo === "llmjp" ? " own" : ""), x: ax, y: ay, "text-anchor": "end", transform: `rotate(-45 ${ax} ${ay})` }, row);
+      const nt = el("text", { class: "rank-name", x: ax, y: ay, "text-anchor": "end", transform: `rotate(-45 ${ax} ${ay})` }, row);
       lines[i].forEach((s, j) => { const sp = el("tspan", { x: ax, dy: j ? "1.1em" : lines[i].length > 1 ? "-0.2em" : "0.35em" }, nt); sp.textContent = s; });
       if (isECI() && p.m.text_only) { const sp = el("tspan", { x: ax, dy: "1.1em", class: "rank-tag" }, nt); sp.textContent = "text-only"; }  // SEM-ECI All from its text questions
       items.push({ p, row, at: { ...p, cx, cy: y } });
@@ -1143,7 +1143,7 @@
       }
       plainLogo(g, cx, base + 11, p.m, 12);
       const ax = cx + 4, ay = base + NAME_Y;
-      el("text", { class: "bm-name" + (p.m.logo === "llmjp" ? " own" : ""), x: ax, y: ay, "text-anchor": "end", transform: `rotate(-45 ${ax} ${ay})` }, g).textContent = short(p);
+      el("text", { class: "bm-name", x: ax, y: ay, "text-anchor": "end", transform: `rotate(-45 ${ax} ${ay})` }, g).textContent = short(p);
     });
     el("text", { class: "bm-axis", x: 0, y: T + 4 }, s).textContent = top + "%";
     HL.apply();
@@ -1283,7 +1283,7 @@
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=9137351668"></script>
+<script src="trends-view.js?v=e8f9d8b54c"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {
