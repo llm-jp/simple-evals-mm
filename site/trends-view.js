@@ -114,6 +114,8 @@
   const DAY = 864e5;
   // the summary of the two frontiers: the gap now (the last values of the two running bests). No "how long after"
   // figure: the lines start at the earliest model evaluated here, so a delay would measure our coverage
+  // a dot at every grid intersection (as Artificial Analysis), under the data
+  function dotGrid(svg, xs, ys) { const g = el("g", {class: "dot-grid"}, svg); for (const x of xs) for (const y of ys) el("circle", {cx: x, cy: y, r: 1.1}, g); }
   function gapText(fP, fO) {
     if (!fP.length || !fO.length) return null;
     const p = fP[fP.length - 1], o = fO[fO.length - 1], gap = p.index - o.index;
@@ -122,36 +124,39 @@
     const sub = `best proprietary ${p.index.toFixed(1)} (${p.model}) vs best open-weight ${o.index.toFixed(1)} (${o.model})`;
     return { gap, head, sub };
   }
-  function wrapText(t, n) { const out = []; let line = ""; for (const w of t.split(" ")) { if (line && (line + " " + w).length > n) { out.push(line); line = w; } else line = line ? line + " " + w : w; } if (line) out.push(line); return out; }
   function drawTime() {
     const svg = document.getElementById("c-time"); clear(svg);
     document.getElementById("time-title").textContent = ttl("over time");
     document.getElementById("time-cap").innerHTML = CHARTS.eciSub(T, ik, "docs/?p=docs%2Fresults%2Fsem-eci.md#method");  // each model at its best setting
+    CHARTS.info(document.getElementById("time-card"), "time-info", "How the capability index (SEM-ECI) is calculated", CHARTS.eciHow(T, "docs/?p=docs%2Fresults%2Fsem-eci.md#method", (window.LB || {}).updated || ""));
     const best = Object.values(S.filter(vis).reduce((a, s) => { if (s.released && (!a[s.model_key] || s.index > a[s.model_key].index)) a[s.model_key] = s; return a; }, {}));
     const fP = CHARTS.frontier(best.filter(isProp), s => Date.parse(s.released), s => s.index);
     const fO = CHARTS.frontier(best.filter(s => !isProp(s)), s => Date.parse(s.released), s => s.index);
     const G = gapText(fP, fO);
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg);
-    // the summary at the top left (phones: under the mark, wrapped)
-    const lines = G ? (nw ? [...wrapText(G.head, 44).map(t => [t, 1]), ...wrapText(G.sub + ".", 56).map(t => [t, 0])]
-                          : [[G.head, 1], [G.sub + ".", 0]]) : [];
-    const top0 = nw ? 40 : 18, T0 = top0 + lines.length * 16 + (lines.length ? 10 : 0);
+    const T0 = nw ? 40 : 18;  // no summary lines above the plot (the gap is the bracket at the right end)
     const H = (nw ? Math.round(W * 1.05) : 470) + (nw ? T0 - 36 : 0), M = nw ? {l: 42, r: 12, t: Math.max(36, T0), b: 44} : {l: 56, r: 118, t: Math.max(40, T0), b: 44};
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     CHARTS.mark(svg, W - (nw ? M.r : 24), 16, "../assets/llm-jp-logo.png");
-    lines.forEach(([t, b], i) => el("text", {class: b ? "gap-head" : "gap-sub", x: nw ? 12 : M.l, y: top0 + i * 16}, svg, t));
     const shownOrgs = new Set(best.map(s => s.dev));
     CHARTS.orgLegend(document.getElementById("tr-legend"), orgs.filter(o => shownOrgs.has(o.dev)), HL);
     if (!best.length) { el("text", {x: W / 2, y: H / 2, "text-anchor": "middle"}, svg, "No configuration selected (Configs)."); return; }
     const ts = best.map(s => Date.parse(s.released)), t0 = Math.min(...ts) - 20 * DAY, t1 = Math.max(...ts) + 20 * DAY;
     const sx = t => M.l + (t - t0) / (t1 - t0) * (W - M.l - M.r), sy = v => H - M.b - (v - ymin) / (ymax - ymin) * (H - M.t - M.b);
-    for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v); }
-    const step = nw ? 3 : 1;  // months between ticks
-    const d0 = new Date(t0); for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + step))
-      el("text", {x: sx(d.getTime()), y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toISOString().slice(0, 7));
+    // as Artificial Analysis: a dot grid (every month, every 10 points), labels and tick marks on fewer of them
+    const months = [], d0 = new Date(t0);
+    for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + 1)) months.push(new Date(d));
+    const yv = []; for (let v = ymin; v <= ymax; v += 10) yv.push(v);
+    dotGrid(svg, months.map(d => sx(d.getTime())), yv.map(sy));
+    for (const v of yv) if ((v - ymin) % 20 === 0) { el("line", {class: "axis-line", x1: M.l - 4, x2: M.l, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v); }
+    el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg); el("line", {class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b}, svg);
+    const step = nw ? 4 : 2;  // months between labels
+    months.forEach((d, i) => { if (i % step) return; const x = sx(d.getTime());
+      el("line", {class: "axis-line", x1: x, x2: x, y1: H - M.b, y2: H - M.b + 4}, svg);
+      el("text", {x, y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toLocaleDateString("en-US", {month: "short", year: "2-digit", timeZone: "UTC"})); });
     const ay = nw ? 11 : 14;
-    el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "Capability index (SEM-ECI)");
-    el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
+    el("text", {class: "ax-title", x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "Capability index (SEM-ECI)");
+    el("text", {class: "ax-title", x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
     // the two running bests as step lines to the right edge, named at their right ends
     const xe = W - M.r, toXY = f => f.map(s => ({x: sx(Date.parse(s.released)), y: sy(s.index)})), pP = toXY(fP), pO = toXY(fO), avoid = [];
     for (const [fp, cls] of [[pP, "fr-prop"], [pO, "fr-open"]]) if (fp.length) {
@@ -186,7 +191,7 @@
     const only = HLM.size ? pts.filter(p => HLM.has(p.s.model_key)).sort((a, b) => b.s.index - a.s.index)
       : flagOnly ? [...pts].sort((a, b) => (rec.has(b.s) - rec.has(a.s)) || b.s.index - a.s.index)
       : [...pts.filter(p => rec.has(p.s)).sort((a, b) => b.s.index - a.s.index), ...pts.filter(p => !rec.has(p.s) && p.s.logo === "llmjp")];
-    document.getElementById("time-fn").textContent = `${idxName()}: ${T.n_questions.toLocaleString()} questions of ${T.benchmarks.length} benchmarks · ${flagOnly ? `points: the ${pts.length} flagship releases (of ${best.length} models); lines: the running best of every model` : "each model at its best setting shown"}, by release date · data as of ${(window.LB || {}).updated || ""} · Lines connect the models evaluated here; earlier releases that were not evaluated are not shown.`;
+    // no footnote: the subtitle says what the index is; the toggle says which points are shown
     labels(svg, pts, W, M, s => s.model, only, nw ? 10 : 12, Infinity, avoid);
   }
 
@@ -194,11 +199,13 @@
   function drawRank() {
     if (!document.getElementById("c-rank")) return;
     const svg = document.getElementById("c-rank"), rows = S.filter(shown).sort((a, b) => b.index - a.index); clear(svg);
-    document.getElementById("eci-rank-fn").textContent = `${idxName()}: ${T.n_questions.toLocaleString()} questions of ${T.benchmarks.length} benchmarks · ${effAll ? "every effort level" : "each model at its best setting"} · ${rows.length} settings shown · data as of ${(window.LB || {}).updated || ""}`;
+    document.getElementById("eci-rank-fn").textContent = "";
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg), M = nw ? {l: 12, r: 44, t: 8, b: 34} : {l: 270, r: 60, t: 12, b: 34}, rh = nw ? 38 : 26, H = M.t + M.b + Math.max(1, rows.length) * rh;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r);
-    for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b}, svg); if (!nw || (v - ymin) % 20 === 0) el("text", {x: sx(v), y: H - M.b + 18, "text-anchor": "middle"}, svg, v); }
+    el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg);
+    { const xs = []; for (let v = ymin; v <= ymax; v += 10) xs.push(v); dotGrid(svg, xs.map(sx), rows.map((_, i) => M.t + i * rh + rh / 2 + (nw ? 7 : 0)));
+      for (const v of xs) if (!nw || (v - ymin) % 20 === 0) { el("line", {class: "axis-line", x1: sx(v), x2: sx(v), y1: H - M.b, y2: H - M.b + 4}, svg); el("text", {x: sx(v), y: H - M.b + 18, "text-anchor": "middle"}, svg, v); } }
     rows.forEach((s, i) => {
       const y = M.t + i * rh + rh / 2 + (nw ? 7 : 0), c = colorOf(s);
       const lt = el("text", nw ? {class: "lbl", x: M.l, y: y - 13, "text-anchor": "start", "data-org": s.dev, "data-model": s.model_key}
@@ -249,13 +256,16 @@
   function bench() {
     syncURL();
     const svg = document.getElementById("c-bench"); if (!svg) return; clear(svg);
-    document.getElementById("bench-fn").textContent = `${pickedB.size} benchmark curve${pickedB.size === 1 ? "" : "s"} of ${idxName()} · ${effAll ? "every effort level" : "each model at its best setting"} · dots: the scores measured · data as of ${(window.LB || {}).updated || ""}`;
+    document.getElementById("bench-fn").textContent = "";
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg), H = nw ? Math.round(W * 1.05) : 460, M = nw ? {l: 40, r: 12, t: 16, b: 44} : {l: 56, r: 150, t: 20, b: 44};
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r), sy = v => H - M.b - v / 100 * (H - M.t - M.b);
-    for (let v = 0; v <= 100; v += 20) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v + "%"); }
-    for (let v = ymin; v <= ymax; v += 10) if (!nw || (v - ymin) % 20 === 0) el("text", {x: sx(v), y: H - M.b + 20, "text-anchor": "middle"}, svg, v);
-    el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, idxName());
+    const bx = [], by = []; for (let v = ymin; v <= ymax; v += 10) bx.push(v); for (let v = 0; v <= 100; v += 10) by.push(v);
+    dotGrid(svg, bx.map(sx), by.map(sy));  // as the time chart: a dot grid, fewer labels
+    for (const v of by) if (v % 20 === 0) { el("line", {class: "axis-line", x1: M.l - 4, x2: M.l, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v + "%"); }
+    el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg); el("line", {class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b}, svg);
+    for (const v of bx) if ((v - ymin) % 20 === 0) { el("line", {class: "axis-line", x1: sx(v), x2: sx(v), y1: H - M.b, y2: H - M.b + 4}, svg); el("text", {x: sx(v), y: H - M.b + 20, "text-anchor": "middle"}, svg, v); }
+    el("text", {class: "ax-title", x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, idxName());
     const keys = [...pickedB], ends = [];
     for (const k of keys) {
       const cur = (T.curves[k] || []).filter(([x]) => x >= ymin && x <= ymax); if (!cur.length) continue;

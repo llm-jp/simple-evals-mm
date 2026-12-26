@@ -245,8 +245,29 @@
     const n = (ix.benchmarks || []).length;
     const across = key === "multimodal" ? `the questions with images of ${n} benchmarks`
       : key === "text" ? `the questions without images of ${n} benchmarks` : `the ${n} default benchmarks`;
-    return `Capability index (<a href="${docs}">SEM-ECI</a>): an item response theory estimate of general capability across ${across} (GPT-6 Astra (max) = 150, Qwen3.5-9B = 100)` + (best ? " · Highest-scoring effort level shown" : "")
-      + (key === "all" && (ix.settings || []).some(s => s.text_only) ? " · Text-only models: All estimated from the text questions only." : "");
+    return `Capability index (<a href="${docs}">SEM-ECI</a>): an item response theory estimate of general capability across ${across} (GPT-6 Astra (max) = 150, Qwen3.5-9B = 100)` + (best ? " · Highest-scoring effort level shown" : "");
   }
-  window.CHARTS = { BANDS, band, eciSub, ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
+  // an expandable explanation at the bottom of a card (as Artificial Analysis' "(i) How ... is calculated  +"):
+  // created once per id (it keeps its open state across redraws), the title and paragraphs replaced on each call
+  function info(card, id, title, paras) {
+    let d = document.getElementById(id);
+    if (!d) {
+      d = document.createElement("details"); d.className = "info-x"; d.id = id;
+      d.innerHTML = `<summary><svg class="ix-i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".9" fill="currentColor"/></svg><span class="ix-t"></span><span class="ix-p" aria-hidden="true"></span></summary><div class="ix-body"></div>`;
+      card.appendChild(d);
+    }
+    d.querySelector(".ix-t").textContent = title;
+    d.querySelector(".ix-body").innerHTML = paras.filter(Boolean).map(p => `<p>${p}</p>`).join("");
+    return d;
+  }
+  // the method of SEM-ECI in a few sentences (the time charts' and the SEM-ECI ranking's expander)
+  function eciHow(ix, docs, updated) {
+    const n = (ix.benchmarks || []).length, q = (ix.n_questions || 0).toLocaleString("en-US");
+    return [
+      `The capability index (SEM-ECI) puts every model on one scale, as Epoch AI's Capabilities Index does. It is fitted with item response theory on the ${q} questions of the ${n} default benchmarks: each question gets a difficulty and a discrimination (how well it separates the models), each model a capability, all estimated together from which model answered which question correctly.`,
+      `Unlike a mean of scores, saturated benchmarks do not squeeze the differences together, and a model that was not run on every benchmark still gets a value from the questions it answered. The scale is fixed by two anchors: GPT-6 Astra (max) = 150 and Qwen3.5-9B = 100.`,
+      `Text-only models are estimated from the questions without images (hollow points). The lines are the running best of the proprietary and of the open-weight models by release date; the gap at the right end is between the two.`,
+      `Full method, with the 90% intervals: <a href="${docs}">SEM-ECI in the docs</a>. Data as of ${updated}.`];
+  }
+  window.CHARTS = { info, eciHow, BANDS, band, eciSub, ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
 })();

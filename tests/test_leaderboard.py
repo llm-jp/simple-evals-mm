@@ -822,10 +822,21 @@ def test_each_organisation_line_has_at_most_one_current_flagship():
 
 def test_the_time_charts_state_the_gap_only():
     """The SEM-ECI time charts give the current gap and no delay: their lines start at the earliest model evaluated
-    here, so a "how long after proprietary" figure would measure the coverage; the card says so."""
+    here, so a "how long after proprietary" figure would measure the coverage. They have no footnote (the subtitle
+    says what the index is)."""
     root = os.path.join(os.path.dirname(__file__), "..", "site")
     for name in ("trends-view.js", os.path.join("trends", "index.html")):
         with open(os.path.join(root, name), encoding="utf-8") as f:
             src = f.read()
         assert "after proprietary did" not in src and "fmtLag" not in src, name
-        assert "earlier releases that were not evaluated are not shown" in src, name
+        assert 'getElementById("time-fn").textContent' not in src, name
+
+
+def test_the_scatter_card_has_no_subtitle_or_frontier_legend():
+    """The score-vs-cost / output-tokens card: a short title (the axis title gives the unit, per question), no
+    subtitle and no legend entry for the Pareto frontier (the line is named in the chart)."""
+    with open(os.path.join(os.path.dirname(__file__), "..", "site", "index.html"), encoding="utf-8") as f:
+        src = f.read()
+    assert 'id="chart-sub"' not in src and "Higher and further left is better" not in src
+    assert "the best score at or below each" not in src
+    assert '"Output tokens per question"' in src  # the axis title
