@@ -1071,3 +1071,9 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
 .info-x .method .eqb { margin: 6px 0 10px; }
 .info-x .ix-body .scroll-x { margin-top: 10px; }
 .info-x #bench-how p:last-child { margin-bottom: 8px; }
+/* How SEM-ECI is computed: short paragraphs with a bold lead, the formula on its own line */
+#method .method { max-width: 760px; }
+#method .method p { margin: 0 0 12px; }
+#method .method ul { margin: 0 0 14px; padding-left: 20px; }
+#method .method li { margin: 2px 0; }
+#method .eqb { margin: 10px 0 14px; padding: 12px 16px; background: var(--surface-1); border-radius: 10px; text-align: center; }
