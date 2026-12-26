@@ -7,6 +7,9 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Site data: every row's SciCode-Verified (v2.3) and MDPBench (re-pinned) now come from the issue #292 reruns, so
+  every column is comparable; MultiVerse is shown for the 11 open-weight settings run so far (not in the default
+  set, not in SEM-ECI or Overall); the Inkling 2 Mini / Small MDPBench notes give the rerun's excluded trials (27: 24 crash, 3 cut off; 18 crash).
 - Site: calmer charts and tables, as Artificial Analysis: darker axes; the AI progress charts with a dot grid and
   fewer ticks; the scatter's y axis ends just above the best score; no "Gap now" summary, size chart or chart
   footnotes. Each chart and table ends with an expandable "How ... is calculated" / "How to read this table" (the
