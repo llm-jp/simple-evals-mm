@@ -15,7 +15,7 @@
   const FLAG = new Set(((window.LB || {}).models || []).filter(m => m.flagship).map(m => m.key));
   let ik = IDXS[urlIdx] ? urlIdx : IDXS[TR.default] ? TR.default : Object.keys(IDXS)[0], T = IDXS[ik], S = T.settings;
   const ALLS = Object.values(IDXS).flatMap(x => x.settings);  // every setting of every index (organizations, colours)
-  const name = s => `${s.model} (${s.label})`;
+  const name = s => s.label && s.label !== "default" ? `${s.model} (${s.label})` : s.model;  // "default": the reasoning cannot be set
   const idxName = () => ik === "all" ? "SEM-ECI" : `SEM-ECI (${T.label})`;
   // the charts' titles in plain words (the index's name is in the subtitle and the axis)
   const ttl = s => `AI capability ${s}` + (ik === "all" ? "" : ` · ${T.label}`);

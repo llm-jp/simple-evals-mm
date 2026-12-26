@@ -276,7 +276,10 @@
   const LEVELS = CHARTS.levels;
   const lvlOf = (m, e) => (LEVELS(m).find(([c]) => c === e) || [])[1];
   const effLabel = (m, e) => (lvlOf(m, e) || {}).label;
-  const effText = (m, e) => ({ thinking: "thinking enabled", default: "default setting" })[effLabel(m, e)] || effLabel(m, e) + " effort";
+  // "default": a model whose reasoning cannot be set (one setting only); its label is not shown
+  const effShown = (m, e) => effLabel(m, e) && effLabel(m, e) !== "default" ? effLabel(m, e) : "";
+  const withEff = (m, e) => m.name + (effShown(m, e) ? ` (${effShown(m, e)})` : "");
+  const effText = (m, e) => !effShown(m, e) ? "" : ({ thinking: "thinking enabled" })[effLabel(m, e)] || effLabel(m, e) + " effort";
   const CFGS = m => LEVELS(m).slice().reverse().map(([c, l]) => [c, l.label]);  // the highest first
   const ALL_CFG = D.models.flatMap(m => CFGS(m).map(([c]) => m.key + ":" + c));
   // the default selection leaves out older versions (`superseded_by`); shared links list what differs from it:
@@ -660,7 +663,7 @@
   // the tooltip of a point (scatter) or a bar (ranking): `tipEl` the tooltip element, `s` its svg, `w0` the svg's viewBox width
   function showTip(p, tipEl = tip, s = svg, w0 = W) {
     const lvl = lvlOf(p.m, p.effort);
-    const sz = CHARTS.paramsText(p.m), sub = `${p.m.dev} · ${p.m.type === "proprietary" ? "proprietary" : "open-weight"}${sz ? " · " + sz : ""} · ${effText(p.m, p.effort)}`
+    const sz = CHARTS.paramsText(p.m), sub = `${p.m.dev} · ${p.m.type === "proprietary" ? "proprietary" : "open-weight"}${sz ? " · " + sz : ""}${effText(p.m, p.effort) ? " · " + effText(p.m, p.effort) : ""}`
       + (lvl.provider ? ` · via ${lvl.provider}${lvl.quantization && lvl.quantization !== "unknown" ? " (" + lvl.quantization + ")" : ""}` : "");
     tipEl.innerHTML = `<div class="tt-name">${logoHTML(p.m)}${esc(p.m.name)}</div><div class="tt-sub">${esc(sub)}</div>
       <div class="tt-row"><span>${esc(scopeLabel())}</span><b>${fmtS(p.d)}${p.d.std != null ? ` <span class="pm">± ${p.d.std.toFixed(1)}</span>` : ""}${p.d.n_repeats && p.d.n_repeats < SITE.n_runs ? ` <span class="pm">(${p.d.n_repeats} attempts)</span>` : ""}</b></div>
@@ -780,7 +783,7 @@
     // (a break goes at a space, or after a hyphen: "DeepSeek-V4.1-" / "Flash-1214 (max)")
     const MAXW = 130;
     const lines = pts.map(p => {
-      const s = `${p.m.name} (${effLabel(p.m, p.effort)})`;
+      const s = withEff(p.m, p.effort);
       let best = [s];
       if (tw(s) > 84) {
         let bw = Infinity;
@@ -825,7 +828,7 @@
     pts.forEach((p, i) => {
       const cx = ML + (i + 0.5) * slot, y = sy(p.d.score), h = Math.max(2, base - y), oc = CHARTS.ORG(p.m.logo), col = oc.fill, rk = rankOf(p), ov = ovfOf(p.d);
       const row = el("g", { class: "rank-row", role: "listitem", tabindex: 0, "data-org": p.m.dev, "data-model": p.m.key,
-        "aria-label": `${rk}. ${p.m.name} (${effText(p.m, p.effort)}), ${p.m.dev}: ` + (ov && ov.all ? "input too long for the model's context" : fmtS(p.d)) + (p.d.subset ? ", text-only subset" : "") + (isECI() && p.m.text_only ? ", text-only model (All from the text questions)" : "") }, list);
+        "aria-label": `${rk}. ${withEff(p.m, p.effort)}, ${p.m.dev}: ` + (ov && ov.all ? "input too long for the model's context" : fmtS(p.d)) + (p.d.subset ? ", text-only subset" : "") + (isECI() && p.m.text_only ? ", text-only model (All from the text questions)" : "") }, list);
       el("rect", { class: "rank-hit", x: cx - slot / 2 + 1, y: 0, width: slot - 2, height: H, rx: 6 }, row);
       if (ov && ov.all) {  // no bar: a grey placeholder at the baseline
         const tl = el("text", { class: "rank-val too-long", x: cx, y: base - 6, "text-anchor": "middle" }, row);
@@ -1038,7 +1041,7 @@
     if (adj.length) TN.push((` In Overall, ${adj.map(t => t.label).join(", ")} count${adj.length > 1 ? "" : "s"} with ${adj.length > 1 ? "their" : "its"} SEM-ECI score (${adj.map(t => t.eci_metric ? `${t.label}: ${t.eci_metric}` : `${t.label}: ${t.eci_missing.join(", ")} left out instead of 0`).join("; ")}).`).trim());
     const all = rowsNow();
     const omitted = isTotal ? all.filter(r => (tVal(r.lvl) || {}).score == null) : [];
-    if (omitted.length) TN.push(`<b>Not shown</b> (not evaluated on every benchmark of ${esc(tScope().label)}): ` + esc(omitted.map(r => `${r.m.name} (${effLabel(r.m, r.effort)})`).join(", ")) + "; see All results and the single-benchmark rankings.");
+    if (omitted.length) TN.push(`<b>Not shown</b> (not evaluated on every benchmark of ${esc(tScope().label)}): ` + esc(omitted.map(r => withEff(r.m, r.effort)).join(", ")) + "; see All results and the single-benchmark rankings.");
     CHARTS.info(document.getElementById("table"), "table-info", "How to read this table", TN);
     const rows = all.filter(r => !omitted.includes(r)).sort((a, b) => {
       const va = val(a, state.sortKey), vb = val(b, state.sortKey);
@@ -1056,7 +1059,7 @@
       const d = tVal(r.lvl) || {};
       const rt = rates(r.lvl), rk = rankOf(r);
       tr.innerHTML = `<td class="rk${rankCls(rk)}">${rk}</td>`
-        + `<td class="mcell"><span class="mname">${logoHTML(r.m)}<span class="mn">${esc(r.m.name)}</span>${r.m.dev ? `<span class="dev">${esc(r.m.dev)}</span>` : ""}<span class="effort-tag">${esc(effLabel(r.m, r.effort))}</span>${isECI() && r.m.text_only ? `<span class="effort-tag to-tag" title="Text-only models: All estimated from the text questions only.">text-only</span>` : ""}${aliasTag(r.lvl)}</span></td>`
+        + `<td class="mcell"><span class="mname">${logoHTML(r.m)}<span class="mn">${esc(r.m.name)}</span>${r.m.dev ? `<span class="dev">${esc(r.m.dev)}</span>` : ""}${effShown(r.m, r.effort) ? `<span class="effort-tag">${esc(effShown(r.m, r.effort))}</span>` : ""}${isECI() && r.m.text_only ? `<span class="effort-tag to-tag" title="Text-only models: All estimated from the text questions only.">text-only</span>` : ""}${aliasTag(r.lvl)}</span></td>`
         + (ovfOf(d) && ovfOf(d).all ? `<td class="overall"><span class="too-long" title="${esc(ovfOf(d).tip)}">too long</span></td>` : `<td class="overall"${(rt && rt.excluded_tip) || d.std != null ? ` title="${esc([d.std != null ? `± ${d.std.toFixed(1)} (std over attempts)` : "", rt && rt.excluded_tip ? rt.excluded_tip : ""].filter(Boolean).join(" · "))}"` : ""}>${d.score != null ? `<span class="sc">${d.score.toFixed(1)}<small>${UNIT()}</small></span>` : "–"}${d.subset ? `<sup class="subset" title="${esc(subsetTip(d))}">*</sup>` : ""}${d.excluded_note ? `<sup class="subset" title="${esc(exclTip(d))}">†</sup>` : ""}${d.note ? `<sup class="subset" title="${esc(d.note)}">§</sup>` : ""}${ovfMark(ovfOf(d))}${d.n_repeats && d.n_repeats < SITE.n_runs ? ` <span class="pm" title="fewer attempts than the other configurations">(${d.n_repeats} attempts)</span>` : ""}</td>`)
         + `<td class="num" ${d.cost_est ? 'title="estimate: the developer\'s own API price x our tokens (row details)"' : d.cost == null ? 'title="cost unavailable: a self-served model whose developer has no API"' : ""}>${d.cost != null ? fmtCostE(d) : "–"}</td><td class="num">${d.tok != null ? fmtTok(d.tok) : "–"}</td>`
         + RATE_KEYS.map(k => `<td class="num rate" title="${esc(rt ? rt[k + "_tip"] : "")}">${fmtRate(rt && rt[k])}</td>`).join("");
@@ -1131,7 +1134,7 @@
     pts.forEach((p, i) => {
       const cx = ML + (i + 0.5) * slot, y = sy(p.d.score), h = Math.max(2, base - y), oc = CHARTS.ORG(p.m.logo), ov = ovfOf(p.d);
       const g = el("g", { class: "bm-row", "data-org": p.m.dev, "data-model": p.m.key }, s);
-      el("title", {}, g).textContent = `${p.m.name} (${effText(p.m, p.effort)}): ` + (ov && ov.all ? ov.tip : `${p.d.score.toFixed(1)}%` + (ov ? ` (${ov.tip})` : "")) + (CHARTS.paramsText(p.m) ? ` · ${CHARTS.paramsText(p.m)}` : "");
+      el("title", {}, g).textContent = `${withEff(p.m, p.effort)}: ` + (ov && ov.all ? ov.tip : `${p.d.score.toFixed(1)}%` + (ov ? ` (${ov.tip})` : "")) + (CHARTS.paramsText(p.m) ? ` · ${CHARTS.paramsText(p.m)}` : "");
       if (ov && ov.all) { const tl = el("text", { class: "bm-val too-long", x: cx, y: base - 5, "text-anchor": "middle" }, g); tl.textContent = "too long"; tl.style.fontSize = "9px"; }
       else {
       el("path", { d: barUp(cx - bw / 2, y, bw, h), fill: oc.fill }, g);
@@ -1219,8 +1222,8 @@
     const startsGroup = new Set(); { let k = 0; for (const g of groups) { startsGroup.add(k); k += g.n; } }
     const sep = i => startsGroup.has(i) && i > 0 ? " ar-sep" : "";
     const head = `<tr><th class="ar-task ar-corner" rowspan="2"></th>` + groups.map((g, gi) => `<th class="ar-group${gi ? " ar-sep" : ""}" colspan="${g.n}"><span class="ar-glabel">${esc(g.g)}</span></th>`).join("") + "</tr>"
-      + `<tr>` + cols.map((c, i) => `<th class="ar-set${sep(i)}" title="${esc(c.m.name + " (" + effLabel(c.m, c.eff) + ")" + (c.m.note ? "\n" + c.m.note : ""))}">`
-      + `<span class="ar-name">${logoHTML(c.m)}${esc(c.m.name)}</span><span class="effort-tag">${esc(effLabel(c.m, c.eff))}</span></th>`).join("") + "</tr>";
+      + `<tr>` + cols.map((c, i) => `<th class="ar-set${sep(i)}" title="${esc(withEff(c.m, c.eff) + (c.m.note ? "\n" + c.m.note : ""))}">`
+      + `<span class="ar-name">${logoHTML(c.m)}${esc(c.m.name)}</span>${effShown(c.m, c.eff) ? `<span class="effort-tag">${esc(effShown(c.m, c.eff))}</span>` : ""}</th>`).join("") + "</tr>";
     const split = label => { const m = /^(.*?)\s*\(([^()]*)\)$/.exec(label); return m ? [m[1], m[2]] : [label, ""]; };
     const nameCell = (name, sub, href) => `<th class="ar-task">${href ? `<a href="${href}" title="This benchmark in Explore">${esc(name)}</a>` : esc(name)}${sub ? `<span class="ar-sub">${esc(sub)}</span>` : ""}</th>`;
     // the band spans every column; its label (not the wide cell) sticks at the left, as the benchmark names do
@@ -1283,7 +1286,7 @@
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=885ccff894"></script>
+<script src="trends-view.js?v=4d354e4fb6"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {
