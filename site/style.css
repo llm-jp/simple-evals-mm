@@ -20,7 +20,9 @@
   --text-primary: #0b0b0b;
   --text-secondary: #52514e;
   --text-muted: #7a7974;
-  --grid: #ecebe6;
+  --grid: #e0dfd9;
+  --grid-dot: #bdbcb6;  /* dotted grids (as Artificial Analysis): darker than a solid grid line */
+  --axis: #8f8e88;  /* axis lines: darker than the grid, lighter than text */
   --frontier: #2b2b2a;
   --frontier-fill: rgba(43, 43, 42, 0.045);
   --accent: #2a78d6;
@@ -118,9 +120,10 @@ select.pick:hover, select.pick:focus { background-color: var(--surface-2); borde
 .card { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: var(--s3) var(--s3) var(--s2); box-shadow: 0 1px 2px rgba(20, 20, 15, .04); }
 .chart-wrap { position: relative; }
 svg.chart { width: 100%; height: auto; display: block; font-family: inherit; }
-.axis text { fill: var(--text-muted); font-size: 12px; }
-.axis-title { fill: var(--text-secondary); font-size: 13px; }
-.gridline { stroke: var(--grid); stroke-width: 1; }
+.axis text { fill: var(--text-secondary); font-size: 12px; }
+.axis-title { fill: var(--text-primary); font-size: 13px; font-weight: 500; }
+.axis-line { stroke: var(--axis); stroke-width: 1.2; shape-rendering: crispEdges; }
+.gridline { stroke: var(--grid-dot); stroke-width: 1; stroke-dasharray: 2 3; }
 .mlabel { fill: var(--text-primary); font-size: 12px; font-weight: 600; pointer-events: none; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
 .elabel { fill: var(--text-muted); font-size: 11px; pointer-events: none; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
 .note { font-size: 14px; color: var(--text-muted); margin: 8px 0 0; }
@@ -693,7 +696,7 @@ table.ar th.ar-task a:hover { text-decoration: underline; }
 .rank-scroll-wrap::before { left: 0; background: linear-gradient(to right, var(--surface-1), transparent); }
 .rank-scroll-wrap::after { right: 0; background: linear-gradient(to left, var(--surface-1), transparent); }
 .rank-scroll-wrap.more-left::before, .rank-scroll-wrap.more-right::after { opacity: 1; }
-#rank .rank-grid { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 2 4; }
+#rank .rank-grid { stroke: var(--grid-dot); stroke-width: 1; stroke-dasharray: 2 3; }
 #rank .rank-name { fill: var(--text-secondary); font-size: 12px; font-weight: 500; }
 #rank .rank-val { fill: var(--text-primary); font-weight: 650; font-variant-numeric: tabular-nums; }
 #rank .rank-row { cursor: pointer; outline: none; }
@@ -942,7 +945,7 @@ footer.site-foot .canary-foot { margin-top: var(--s1); color: var(--text-muted);
 .bm-desc { margin: 4px 0 var(--s1); font-size: 13px; line-height: 1.45; color: var(--text-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
 .bm-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 svg.bm-svg { display: block; height: auto; max-width: none; cursor: pointer; }
-.bm-svg .rank-grid { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 2 4; }
+.bm-svg .rank-grid { stroke: var(--grid-dot); stroke-width: 1; stroke-dasharray: 2 3; }
 .bm-svg .bm-name { font-size: 10.5px; fill: var(--text-secondary); font-weight: 500; }
 .bm-svg .bm-name.own { font-weight: 700; fill: var(--text-primary); }
 .bm-svg .bm-val { font-size: 10.5px; font-weight: 650; fill: var(--text-primary); font-variant-numeric: tabular-nums; }
@@ -992,7 +995,7 @@ sup.ovf { color: var(--text-muted); cursor: help; margin-left: 1px; }
 /* names over grid lines: a halo in the chart's background */
 .tr-chart .lbl { paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
 .tr-chart .lbl .eff { fill: var(--text-muted); font-family: var(--mono); font-weight: 400; font-size: 11px; }
-.tr-chart .grid { stroke: var(--border); }
+.tr-chart .grid { stroke: var(--grid-dot); stroke-width: 1; stroke-dasharray: 2 3; }
 /* SEM-ECI over time: the running best of proprietary (solid) and open-weight (dashed) models, the gap at the right end */
 .tr-chart .fr-line { fill: none; stroke: var(--frontier); stroke-width: 1.8; stroke-linejoin: round; opacity: .8; pointer-events: none; }
 .tr-chart .fr-line.fr-open { stroke-dasharray: 6 4; }

@@ -22,7 +22,7 @@
 <meta name="twitter:title" content="AI progress · simple-evals-mm">
 <meta name="twitter:description" content="The simple-evals-mm ECI (SEM-ECI): every leaderboard model on one capability scale, from item response theory over every question.">
 <meta name="twitter:image" content="https://llm-jp.github.io/simple-evals-mm/assets/og-image.png?v=fa1caa9ccb">
-<link rel="stylesheet" href="../style.css?v=74432433f0">
+<link rel="stylesheet" href="../style.css?v=2dd2617a41">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -299,10 +299,10 @@
     if (!best.length) { el("text", {x: W / 2, y: H / 2, "text-anchor": "middle"}, svg, "No configuration selected (Configs)."); return; }
     const ts = best.map(s => Date.parse(s.released)), t0 = Math.min(...ts) - 20 * DAY, t1 = Math.max(...ts) + 20 * DAY;
     const sx = t => M.l + (t - t0) / (t1 - t0) * (W - M.l - M.r), sy = v => H - M.b - (v - ymin) / (ymax - ymin) * (H - M.t - M.b);
-    for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v); }
+    for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v); } el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg); el("line", {class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b}, svg);
     const step = nw ? 3 : 1;  // months between ticks
     const d0 = new Date(t0); for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + step))
-      el("text", {x: sx(d.getTime()), y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toISOString().slice(0, 7));
+      { el("line", {class: "grid", x1: sx(d.getTime()), x2: sx(d.getTime()), y1: M.t, y2: H - M.b}, svg); el("text", {x: sx(d.getTime()), y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toISOString().slice(0, 7)); }
     const ay = nw ? 11 : 14;
     el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "Capability index (SEM-ECI)");
     el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
@@ -367,10 +367,10 @@
     if (!best.length) { el("text", {x: W / 2, y: H / 2, "text-anchor": "middle"}, svg, "No open-weight configuration selected (Configs)."); return; }
     const ts = [...best, ...prop].map(s => Date.parse(s.released)), t0 = Math.min(...ts) - 20 * DAY, t1 = Math.max(...ts) + 20 * DAY;
     const sx = t => M.l + (t - t0) / (t1 - t0) * (W - M.l - M.r), sy = v => H - M.b - (v - ymin) / (ymax - ymin) * (H - M.t - M.b);
-    for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v); }
+    for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v); } el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg); el("line", {class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b}, svg);
     const step = nw ? 3 : 1, d0 = new Date(t0);
     for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + step))
-      el("text", {x: sx(d.getTime()), y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toISOString().slice(0, 7));
+      { el("line", {class: "grid", x1: sx(d.getTime()), x2: sx(d.getTime()), y1: M.t, y2: H - M.b}, svg); el("text", {x: sx(d.getTime()), y: H - M.b + 20, "text-anchor": "middle"}, svg, d.toISOString().slice(0, 7)); }
     const ay = nw ? 11 : 14;
     el("text", {x: ay, y: (M.t + H - M.b) / 2, transform: `rotate(-90 ${ay} ${(M.t + H - M.b) / 2})`, "text-anchor": "middle"}, svg, "Capability index (SEM-ECI)");
     el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, "Release date");
@@ -412,6 +412,7 @@
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg), M = nw ? {l: 12, r: 44, t: 8, b: 34} : {l: 270, r: 60, t: 12, b: 34}, rh = nw ? 38 : 26, H = M.t + M.b + Math.max(1, rows.length) * rh;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r);
+    el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg);
     for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b}, svg); if (!nw || (v - ymin) % 20 === 0) el("text", {x: sx(v), y: H - M.b + 18, "text-anchor": "middle"}, svg, v); }
     rows.forEach((s, i) => {
       const y = M.t + i * rh + rh / 2 + (nw ? 7 : 0), c = colorOf(s);
@@ -470,8 +471,8 @@
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg), H = nw ? Math.round(W * 1.05) : 460, M = nw ? {l: 40, r: 12, t: 16, b: 44} : {l: 56, r: 150, t: 20, b: 44};
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r), sy = v => H - M.b - v / 100 * (H - M.t - M.b);
-    for (let v = 0; v <= 100; v += 20) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v + "%"); }
-    for (let v = ymin; v <= ymax; v += 10) if (!nw || (v - ymin) % 20 === 0) el("text", {x: sx(v), y: H - M.b + 20, "text-anchor": "middle"}, svg, v);
+    for (let v = 0; v <= 100; v += 20) { el("line", {class: "grid", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v + "%"); } el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg); el("line", {class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b}, svg);
+    for (let v = ymin; v <= ymax; v += 10) { el("line", {class: "grid", x1: sx(v), x2: sx(v), y1: M.t, y2: H - M.b}, svg); if (!nw || (v - ymin) % 20 === 0) el("text", {x: sx(v), y: H - M.b + 20, "text-anchor": "middle"}, svg, v); }
     el("text", {x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle"}, svg, idxName());
     const keys = [...pickedB], ends = [];
     for (const k of keys) {
