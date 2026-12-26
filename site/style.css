@@ -1064,10 +1064,10 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
 .info-x .ix-body b { color: var(--text-primary); font-weight: 600; }
 .info-x.info-wide .ix-body { max-width: none; }
 .info-x.info-wide .ix-body .method { max-width: 820px; }
-#method.info-x { margin-top: var(--s4, 32px); }
 /* text inside an expander: the same size and colour in every one (the formula and the method too) */
 .info-x .method { font-size: 13.5px; line-height: 1.6; color: var(--text-secondary); }
 .info-x .method p { margin: 0 0 8px; }
 .info-x .method ul { margin: 4px 0 8px; padding-left: 18px; }
 .info-x .method .eqb { margin: 6px 0 10px; }
 .info-x .ix-body .scroll-x { margin-top: 10px; }
+.info-x #bench-how p:last-child { margin-bottom: 8px; }
