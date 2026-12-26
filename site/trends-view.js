@@ -40,7 +40,7 @@
   function marker(parent, x, y, s, r = 11) {
     const g = el("g", {transform: `translate(${x} ${y})`, class: "mk", "data-org": s.dev, "data-model": s.model_key}, parent);
     el("circle", {r, fill: "transparent"}, g);
-    CHARTS.dot(g, 0, 0, s.logo, {r: Math.max(4.5, r * 0.5), hollow: !!s.text_only && ik === "all"});  // hollow: a text-only model's All
+    CHARTS.dot(g, 0, 0, s.logo, {r: Math.max(4.5, r * 0.5)});  // a text-only model: the same point (the tooltip says so)
     return g;
   }
   // the organization / model highlighted on every chart (hover an organization, click to keep it; hover a point)
