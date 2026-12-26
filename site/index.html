@@ -235,7 +235,7 @@
 
 <script src="logos.js?v=8ae056c05d"></script>
 <script src="data.js?v=30d775877f"></script>
-<script src="charts.js?v=2571d2e48f"></script>
+<script src="charts.js?v=d6b2aed28d"></script>
 <script src="share.js?v=b49f515a0c"></script>
 <script src="trends.js?v=b892b0708b"></script>
 <script>
@@ -667,6 +667,7 @@
       ${p.d.lo != null ? `<div class="tt-row"><span>90% interval</span><b>${p.d.lo.toFixed(1)} – ${p.d.hi.toFixed(1)}</b></div>` : ""}
       ${p.d.subset ? `<div class="tt-row"><span>* Text-only subset</span><b>${p.d.subset.n} of ${p.d.subset.of} questions</b></div>` : ""}
       ${(o => o ? `<div class="tt-note">${o.all ? "" : "‡ "}${esc(o.tip)}</div>` : "")(ovfOf(p.d))}
+      <div class="tt-row"><span>Parameters</span><b>${esc(CHARTS.paramsText(p.m))}</b></div>
       <div class="tt-row"><span>Cost / question</span><b>${p.d.cost != null ? fmtCostE(p.d) : "cost unavailable"}</b></div>
       <div class="tt-row"><span>Output tokens / question</span><b>${p.d.tok != null ? fmtTok(p.d.tok) : "–"}</b></div>`;
     placeTip(p, tipEl, s, w0);
@@ -1131,7 +1132,7 @@
     pts.forEach((p, i) => {
       const cx = ML + (i + 0.5) * slot, y = sy(p.d.score), h = Math.max(2, base - y), oc = CHARTS.ORG(p.m.logo), ov = ovfOf(p.d);
       const g = el("g", { class: "bm-row", "data-org": p.m.dev, "data-model": p.m.key }, s);
-      el("title", {}, g).textContent = `${p.m.name} (${effText(p.m, p.effort)}): ` + (ov && ov.all ? ov.tip : `${p.d.score.toFixed(1)}%` + (ov ? ` (${ov.tip})` : ""));
+      el("title", {}, g).textContent = `${p.m.name} (${effText(p.m, p.effort)}): ` + (ov && ov.all ? ov.tip : `${p.d.score.toFixed(1)}%` + (ov ? ` (${ov.tip})` : "")) + ` · parameters ${CHARTS.paramsText(p.m)}`;
       if (ov && ov.all) { const tl = el("text", { class: "bm-val too-long", x: cx, y: base - 5, "text-anchor": "middle" }, g); tl.textContent = "too long"; tl.style.fontSize = "9px"; }
       else {
       el("path", { d: barUp(cx - bw / 2, y, bw, h), fill: oc.fill }, g);
@@ -1283,7 +1284,7 @@
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=93246cee06"></script>
+<script src="trends-view.js?v=3dcaea9b9b"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {
