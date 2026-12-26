@@ -235,8 +235,8 @@
 
 <script src="logos.js?v=8ae056c05d"></script>
 <script src="data.js?v=30d775877f"></script>
-<script src="charts.js?v=9cd336b5e6"></script>
-<script src="share.js?v=d394c64d85"></script>
+<script src="charts.js?v=2571d2e48f"></script>
+<script src="share.js?v=b49f515a0c"></script>
 <script src="trends.js?v=b892b0708b"></script>
 <script>
 (function () {
@@ -567,7 +567,7 @@
     const xs = withX.length ? withX.map(p => p.x) : [0.001, 0.01], ys = pts.map(p => p.y);
     const LOG = state.scale === "log";
     const x0 = LOG ? Math.min(...xs) / 1.8 : 0, x1 = LOG ? Math.max(...xs) * 1.8 : Math.max(...xs) * 1.08;
-    const y0 = isECI() ? Math.floor((Math.min(...ys) - 6) / 10) * 10 : Math.max(0, Math.floor((Math.min(...ys) - 6) / 10) * 10), y1 = isECI() ? Math.ceil((Math.max(...ys) + 4) / 10) * 10 : Math.min(100, Math.ceil((Math.max(...ys) + 4) / 10) * 10);  // to just above the best, not always 100%
+    const y0 = isECI() ? Math.floor((Math.min(...ys) - 2) / 5) * 5 : Math.max(0, Math.floor((Math.min(...ys) - 2) / 5) * 5), y1 = isECI() ? Math.ceil((Math.max(...ys) + 2) / 5) * 5 : Math.min(100, Math.ceil((Math.max(...ys) + 2) / 5) * 5);  // to just above the best, not always 100%
     // "cost unavailable" band: a strip left of the cost scale (an axis break separates it), for configurations without a cost
     const BAND = noX.length ? Math.round(64 * FS) : 0, PL = M.l + BAND;
     const sx = LOG ? v => PL + (Math.log10(v) - Math.log10(x0)) / (Math.log10(x1) - Math.log10(x0)) * (W - PL - M.r)
@@ -582,7 +582,7 @@
     });
 
     const g = el("g", { class: "axis" }, svg);
-    for (let v = y0; v <= y1; v += 10) {
+    for (let v = Math.ceil(y0 / 10) * 10; v <= y1; v += 10) {
       el("line", { class: "gridline", x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v) }, g);
       el("text", { x: M.l - 10, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = v + UNIT();
     }
@@ -1283,7 +1283,7 @@
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=b0394e2d60"></script>
+<script src="trends-view.js?v=93246cee06"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {

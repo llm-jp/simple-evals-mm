@@ -209,12 +209,12 @@
     render();
     return { render };
   }
-  // the site's mark (logo + "simple-evals-mm · CC BY 4.0") inside a chart, its right end at (xr, y): part of the
+  // the site's mark (logo + "simple-evals-mm") inside a chart, its right end at (xr, y): part of the
   // chart, so the card's title has the whole width and a downloaded image carries the mark
   function mark(parent, xr, y, href) {
     const g = document.createElementNS(NS, "g"); g.setAttribute("class", "chart-mark"); g.setAttribute("aria-hidden", "true");
     const t = document.createElementNS(NS, "text"); t.setAttribute("x", xr); t.setAttribute("y", y); t.setAttribute("text-anchor", "end");
-    t.textContent = "simple-evals-mm · CC BY 4.0"; g.appendChild(t); parent.appendChild(g);
+    t.textContent = "simple-evals-mm"; g.appendChild(t); parent.appendChild(g);
     const im = document.createElementNS(NS, "image"), s = 15;
     im.setAttribute("href", href); im.setAttribute("width", s); im.setAttribute("height", s);
     im.setAttribute("x", xr - t.getComputedTextLength() - 5 - s); im.setAttribute("y", y - s + 3); g.appendChild(im);

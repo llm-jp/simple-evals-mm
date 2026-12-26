@@ -141,14 +141,15 @@
     const shownOrgs = new Set(best.map(s => s.dev));
     CHARTS.orgLegend(document.getElementById("tr-legend"), orgs.filter(o => shownOrgs.has(o.dev)), HL);
     if (!best.length) { el("text", {x: W / 2, y: H / 2, "text-anchor": "middle"}, svg, "No configuration selected (Configs)."); return; }
+    const yA = Math.floor((Math.min(...best.map(s => s.index)) - 2) / 5) * 5, yB = Math.ceil((Math.max(...best.map(s => s.index)) + 2) / 5) * 5;  // a little room above the best and below the lowest
     const ts = best.map(s => Date.parse(s.released)), t0 = Math.min(...ts) - 20 * DAY, t1 = Math.max(...ts) + 20 * DAY;
-    const sx = t => M.l + (t - t0) / (t1 - t0) * (W - M.l - M.r), sy = v => H - M.b - (v - ymin) / (ymax - ymin) * (H - M.t - M.b);
+    const sx = t => M.l + (t - t0) / (t1 - t0) * (W - M.l - M.r), sy = v => H - M.b - (v - yA) / (yB - yA) * (H - M.t - M.b);
     // as Artificial Analysis: a dot grid (every month, every 10 points), labels and tick marks on fewer of them
     const months = [], d0 = new Date(t0);
     for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + 1)) months.push(new Date(d));
-    const yv = []; for (let v = ymin; v <= ymax; v += 10) yv.push(v);
+    const yv = []; for (let v = Math.ceil(yA / 10) * 10; v <= yB; v += 10) yv.push(v);
     dotGrid(svg, months.map(d => sx(d.getTime())), yv.map(sy));
-    for (const v of yv) if ((v - ymin) % 20 === 0) { el("line", {class: "axis-line", x1: M.l - 4, x2: M.l, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v); }
+    for (const v of yv) if (v % 20 === 0) { el("line", {class: "axis-line", x1: M.l - 4, x2: M.l, y1: sy(v), y2: sy(v)}, svg); el("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end"}, svg, v); }
     el("line", {class: "axis-line", x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b}, svg); el("line", {class: "axis-line", x1: M.l, x2: M.l, y1: M.t, y2: H - M.b}, svg);
     const step = nw ? 4 : 2;  // months between labels
     months.forEach((d, i) => { if (i % step) return; const x = sx(d.getTime());
