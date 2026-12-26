@@ -995,6 +995,7 @@ sup.ovf { color: var(--text-muted); cursor: help; margin-left: 1px; }
 /* names over grid lines: a halo in the chart's background */
 .tr-chart .lbl { paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
 .tr-chart .lbl .eff { fill: var(--text-muted); font-family: var(--mono); font-weight: 400; font-size: 11px; }
+.tr-chart .dot-grid circle { fill: var(--grid-dot); }
 .tr-chart .grid { stroke: var(--grid-dot); stroke-width: 1; stroke-dasharray: 2 3; }
 /* SEM-ECI over time: the running best of proprietary (solid) and open-weight (dashed) models, the gap at the right end */
 .tr-chart .fr-line { fill: none; stroke: var(--frontier); stroke-width: 1.8; stroke-linejoin: round; opacity: .8; pointer-events: none; }
