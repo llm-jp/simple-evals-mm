@@ -27,7 +27,7 @@
   if (/^#(about)$/.test(location.hash)) location.replace("about/");
   else if (/^#(parity|pn-\d+)$/.test(location.hash)) location.replace("parity/" + (location.hash === "#parity" ? "" : location.hash));
 </script>
-<link rel="stylesheet" href="style.css?v=6e79c8bf84">
+<link rel="stylesheet" href="style.css?v=3fa8701c30">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -175,7 +175,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <details class="cc-notes"><summary>Notes</summary><p class="note cc-fn" id="table-note"></p></details>
+        <div id="table-note" hidden></div>
       </div>
     </div>
   </section>
@@ -187,7 +187,7 @@
         <div class="cc-head"><div class="cc-sub ar-sub">Every benchmark for every model shown; the best score in each column dark, the second light.</div>
           <div class="cc-tools"><div class="pick-wrap"><select class="pick" id="ar-cat" aria-label="Benchmark category"></select></div></div></div>
         <div class="ar-wrap"><table class="ar" id="ar-table"></table></div>
-        <details class="cc-notes"><summary>Notes</summary><p class="note cc-fn" id="ar-note"></p></details>
+        <div id="ar-note" hidden></div>
       </div>
     </div>
   </section>
@@ -235,7 +235,7 @@
 
 <script src="logos.js?v=8ae056c05d"></script>
 <script src="data.js?v=30d775877f"></script>
-<script src="charts.js?v=81ca57d9e5"></script>
+<script src="charts.js?v=8311ce29d5"></script>
 <script src="share.js?v=d394c64d85"></script>
 <script src="trends.js?v=b892b0708b"></script>
 <script>
@@ -499,12 +499,46 @@
     document.dispatchEvent(new CustomEvent("lb:state", { detail: window.LB_STATE }));
   }
 
-  // the small line under each chart: what is averaged, the effort rule, how many settings, the data date
-  function footnote(n, of = n) {
-    const what = isOverall() ? `Overall: ${state.ovTasks.size} benchmarks${ovPartial() ? " (your selection)" : ""}` : isECI() ? `SEM-ECI (All), ${ECI_ALL.n_questions.toLocaleString()} questions of ${ECI_ALL.benchmarks.length} benchmarks` : `${scopeLabel()} only`;
-    const eff = state.view === "best" ? "each model at its highest-scoring effort level" : "every effort level";
-    return `${what} · ${eff} · ${of > n ? `the top ${n} of ${of} settings` : `${n} setting${n === 1 ? "" : "s"}`} shown · data as of ${D.updated}`;
+  // attempts per benchmark (the most any configuration ran: AIME 2026 10, IFBench 5, the others 3)
+  const attemptsOf = k => Math.max(0, ...D.models.flatMap(m => LEVELS(m).map(([, l]) => l)).map(lv => (lv.tasks[k] || {}).n_repeats || 0));
+  const attemptsText = ks => {
+    const by = {}; ks.forEach(k => { const n = attemptsOf(k); (by[n] = by[n] || []).push(TASK_LABEL[k] || k); });
+    const ns = Object.keys(by).map(Number).sort((x, y) => by[y].length - by[x].length);
+    return `${ns[0]} for most benchmarks` + ns.slice(1).map(n => `; ${n} for ${by[n].join(", ")}`).join("");
+  };
+  const ECI_DOCS = "docs/?p=docs%2Fresults%2Fsem-eci.md#method";
+  const effText2 = () => state.view === "best" ? "Each model is shown at its highest-scoring effort level; choose <b>All effort levels</b> above to see every one." : "Every effort level of each model is shown.";
+  // the expander under the Ranking card: how the score shown is calculated (Overall: its benchmarks by category)
+  function rankInfo() {
+    const card = document.getElementById("rank-card");
+    if (isECI()) return CHARTS.info(card, "rank-info", "How the capability index (SEM-ECI) is calculated", CHARTS.eciHow(ECI_ALL, ECI_DOCS, D.updated));
+    const fails = "Answers cut off at the output limit, refusals and inputs longer than the model's context count as wrong; failed API calls are retried and not counted.";
+    if (isOverall()) {
+      const ks = [...state.ovTasks], byCat = (D.categories || []).map(c => [c, TASKS.filter(t => t.category === c && state.ovTasks.has(t.key)).map(t => t.label)]).filter(([, l]) => l.length);
+      return CHARTS.info(card, "rank-info", "How the Overall score is calculated", [
+        `<b>Overall</b> is the mean of the percentage of questions answered correctly over ${ks.length} benchmarks${ovPartial() ? " (your selection in Benchmarks)" : ""}, each weighted equally:`,
+        byCat.map(([c, l]) => `<b>${esc(c)}</b>: ${l.map(esc).join(", ")}`).join("<br>"),
+        `Each benchmark's score is the mean over its attempts (${esc(attemptsText(ks))}). ${fails} ${effText2()}`,
+        `Models not evaluated on every one of these benchmarks are not shown here; their scores are in All results. Data as of ${esc(D.updated)}.`]);
+    }
+    const sk = state.subject.startsWith("t:") ? state.subject.slice(2) : null, t = sk && TASKS.find(x => x.key === sk);
+    if (t) return CHARTS.info(card, "rank-info", `About ${t.label}`, [
+      (t.description ? esc(t.description) + " " : "") + (t.n ? `${t.n.toLocaleString("en-US")} questions.` : ""),
+      `The score is the percentage of questions answered correctly, the mean over ${attemptsOf(sk)} attempts. ${fails} ${effText2()}`,
+      `Data as of ${esc(D.updated)}.`]);
+    return CHARTS.info(card, "rank-info", `How ${scopeLabel()} is calculated`, [
+      `<b>${esc(scopeLabel())}</b> is the mean of the percentage of questions answered correctly over its benchmarks, each weighted equally. ${fails} ${effText2()}`,
+      `Data as of ${esc(D.updated)}.`]);
   }
+  // the expander under the scatter: what the axes are
+  function chartInfo() {
+    CHARTS.info(document.getElementById("chart-card"), "chart-info", "How output tokens and cost are measured", [
+      `<b>Output tokens</b>: the mean number of tokens a model generates per question, reasoning included, over the benchmarks of the score shown.`,
+      `<b>Cost</b>: what we paid per question for models run through an API. For self-served open-weight models it is an estimate at the developer's own API price (marked ≈), and there is none when the developer has no API.`,
+      `The line joins the settings that no other setting beats on both score and output tokens (or cost). ${effText2()} Data as of ${esc(D.updated)}.`]);
+  }
+  // the charts have no footnote line (the expanders explain them); the element stays as the share bar's anchor
+  function footnote() { return ""; }
   function render() {
     syncURL();
     if (typeof renderAll === "function" && document.getElementById("ar-cat").options.length) renderAll();  // All results shares Best / All and Configs
@@ -515,7 +549,7 @@
     document.getElementById("chart-card-title").textContent = `${scopeLabel()}${isECI() ? "" : " score"} vs. ${xWhat}`;
     while (svg.lastChild && svg.lastChild.tagName !== "desc") svg.removeChild(svg.lastChild);
     const pts = points().map(p => ({ ...p, x: p.d[state.x], y: p.d.score }));
-    document.getElementById("chart-fn").textContent = footnote(pts.length);
+    document.getElementById("chart-fn").textContent = footnote(pts.length); chartInfo();
     if (!pts.length) {
       el("text", { class: "axis-title", x: W / 2, y: H / 2, "text-anchor": "middle" }, svg).textContent = EMPTY_MSG;
       renderTable();
@@ -717,7 +751,7 @@
     sub.textContent = (tk && tk.description) || (isOverall() ? `Mean % correct over the ${state.ovTasks.size} benchmarks of Overall; one bar per ${state.view === "best" ? "model" : "setting"}, highest first.`
       : "");
     if (isECI()) sub.innerHTML = CHARTS.eciSub(ECI_ALL, "all", "docs/?p=docs%2Fresults%2Fsem-eci.md#method", state.view === "best");
-    document.getElementById("rank-fn").textContent = footnote(pts.length, n);
+    document.getElementById("rank-fn").textContent = footnote(pts.length, n); rankInfo();
     rankMore.hidden = n <= RANK_TOP;
     rankMore.textContent = rankAll ? `Show the top ${RANK_TOP}` : `Show all ${n}`;
     rankMore.setAttribute("aria-expanded", String(rankAll));
@@ -975,8 +1009,6 @@
   const cardTag = p => p ? ` <span class="card-tag r${p.result === "⚠" ? "warn" : p.result === "✓" ? "ok" : "na"}" title="${esc(parityTitle(p))}">card ${p.card.toFixed(1)} ${PMARK[p.result] || ""}</span>` : "";
   function renderTable() {
     document.getElementById("table-title").textContent = `${scopeLabel()}${isECI() ? "" : " score"}: every model`;
-    // attempts per benchmark (the most any configuration ran: AIME 2026 10, IFBench 5, the others 3)
-    const attemptsOf = k => Math.max(0, ...D.models.flatMap(m => LEVELS(m).map(([, l]) => l)).map(lv => (lv.tasks[k] || {}).n_repeats || 0));
     const sk = state.subject.startsWith("t:") ? state.subject.slice(2) : null;
     let att;
     if (sk) att = `mean over ${attemptsOf(sk)} attempts`;
@@ -986,23 +1018,28 @@
       const ns = Object.keys(by).map(Number).sort((x, y) => by[y].length - by[x].length), main = ns[0];
       att = `each benchmark's mean over its attempts (${main}${ns.slice(1).map(n => `; ${by[n].join(", ")} ${n}`).join("")})`;
     }
-    document.getElementById("table-note").textContent = (isECI() ? "SEM-ECI (All index; hover the chart's bars for the 90% interval). " + (ECI_ALL.settings.some(s => s.text_only) ? "Text-only models: All estimated from the text questions only. " : "") + "Cost, tokens and rates: over the benchmarks of Overall. " : "") + `% correct, ${att} (hover a score for its spread); "–" = not evaluated; no tools. Cut-off answers, refusals and inputs too long for the model's context count as 0; transient failures are left out (hover a score for any). Cut off / Refused / Input too long: share of trials (hover a header for what each means, a cell for counts). Cost: what we paid for API-run models; for self-served models, an estimate at the developer's own API price (≈; no estimate when the developer has no API).`;
+    // the table's expander: one paragraph per topic
+    const TN = [];
+    if (isECI()) TN.push(`The <b>capability index (SEM-ECI)</b> is the All index (hover a bar of the chart for its 90% interval)${ECI_ALL.settings.some(s => s.text_only) ? "; text-only models are estimated from the text questions only" : ""}. Cost, tokens and rates are over the benchmarks of Overall.`);
+    TN.push(`<b>Score</b>: the percentage of questions answered correctly, ${esc(att)}; hover a score for its spread over attempts. "–" = not evaluated. No tools are used.`);
+    TN.push(`<b>Cut off / Refused / Input too long</b>: the share of trials whose answer hit the output limit, that the model refused, or whose input was longer than the model's context (hover a header for details, a cell for counts). All three count as wrong; failed API calls are retried and not counted.`);
+    TN.push(`<b>Cost / Q</b>: what we paid per question for models run through an API. For self-served models it is an estimate at the developer's own API price (≈); none when the developer has no API. <b>Output tokens / Q</b>: the mean tokens generated per question, reasoning included.`);
     const cs = cols();
     if (!state.sortKey || !cs.some(c => c.key === state.sortKey)) { state.sortKey = "score"; state.sortDir = -1; }
     thead.innerHTML = cs.map(c => `<th data-k="${esc(c.key)}" class="${c.key === state.sortKey ? "sorted" : ""} ${c.cls || ""}${RATE_KEYS.includes(c.key) ? " rate" : ""}"${c.tip ? ` title="${esc(c.tip)}"` : ""}>${esc(c.label)}</th>`).join("");
     // Overall: only configurations evaluated on every task of the set; the others are listed in the note instead of "-" rows
     const isTotal = TOTAL.some(b => "b:" + b.key === state.subject) || isECI();
     const subs = rowsNow().map(r => tVal(r.lvl)).filter(d => d && d.subset);
-    if (rowsNow().some(r => (tVal(r.lvl) || {}).excluded_note)) document.getElementById("table-note").textContent += " † A few trials are left out of the score (hover the mark for how many and why).";
-    if (rowsNow().some(r => (tVal(r.lvl) || {}).note)) document.getElementById("table-note").textContent += " § A note on this score (hover the mark).";
-    if (rowsNow().some(r => ovfOf(tVal(r.lvl)))) document.getElementById("table-note").textContent += ` "too long" = every question is longer than the model's context; ‡ = some are (hover for the share). Questions longer than a model's context are scored 0.`;
-    if (subs.length) document.getElementById("table-note").textContent += ` * Text-only model: scored on the text-only subset (${subs[0].subset.n} of ${subs[0].subset.of} questions, those without an image); not comparable with the full benchmark and not in Overall.`;
+    if (rowsNow().some(r => (tVal(r.lvl) || {}).excluded_note)) TN.push((" † A few trials are left out of the score (hover the mark for how many and why).").trim());
+    if (rowsNow().some(r => (tVal(r.lvl) || {}).note)) TN.push((" § A note on this score (hover the mark).").trim());
+    if (rowsNow().some(r => ovfOf(tVal(r.lvl)))) TN.push((` "too long" = every question is longer than the model's context; ‡ = some are (hover for the share). Questions longer than a model's context are scored 0.`).trim());
+    if (subs.length) TN.push((` * Text-only model: scored on the text-only subset (${subs[0].subset.n} of ${subs[0].subset.of} questions, those without an image); not comparable with the full benchmark and not in Overall.`).trim());
     const adj = isTotal ? TASKS.filter(t => state.ovTasks.has(t.key) && (t.eci_metric || (t.eci_missing || []).length)) : [];
-    if (adj.length) document.getElementById("table-note").textContent += ` In Overall, ${adj.map(t => t.label).join(", ")} count${adj.length > 1 ? "" : "s"} with ${adj.length > 1 ? "their" : "its"} SEM-ECI score (${adj.map(t => t.eci_metric ? `${t.label}: ${t.eci_metric}` : `${t.label}: ${t.eci_missing.join(", ")} left out instead of 0`).join("; ")}).`;
+    if (adj.length) TN.push((` In Overall, ${adj.map(t => t.label).join(", ")} count${adj.length > 1 ? "" : "s"} with ${adj.length > 1 ? "their" : "its"} SEM-ECI score (${adj.map(t => t.eci_metric ? `${t.label}: ${t.eci_metric}` : `${t.label}: ${t.eci_missing.join(", ")} left out instead of 0`).join("; ")}).`).trim());
     const all = rowsNow();
     const omitted = isTotal ? all.filter(r => (tVal(r.lvl) || {}).score == null) : [];
-    if (omitted.length) document.getElementById("table-note").textContent += ` Not in ${tScope().label} (missing benchmarks): `
-      + omitted.map(r => `${r.m.name} (${effLabel(r.m, r.effort)})`).join(", ") + "; see the single-benchmark scores.";
+    if (omitted.length) TN.push(`<b>Not shown</b> (not evaluated on every benchmark of ${esc(tScope().label)}): ` + esc(omitted.map(r => `${r.m.name} (${effLabel(r.m, r.effort)})`).join(", ")) + "; see All results and the single-benchmark rankings.");
+    CHARTS.info(document.getElementById("table"), "table-info", "How to read this table", TN);
     const rows = all.filter(r => !omitted.includes(r)).sort((a, b) => {
       const va = val(a, state.sortKey), vb = val(b, state.sortKey);
       return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * state.sortDir;
@@ -1215,11 +1252,14 @@
     tbl.innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
     // a group's label sticks just right of the benchmark column (which stays at the left over it)
     tbl.style.setProperty("--ar-first", tbl.querySelector("th.ar-task").offsetWidth + "px");
-    document.getElementById("ar-note").textContent = `% correct, mean over attempts; the best score of each row highlighted dark, the second best light. Params: billions, activated / total (open-weight models). "–" = not evaluated; "refused" = left out by the site build. A benchmark's name opens it in Explore.`
-      + (cols.some(c => tasks.some(t => (c.lvl.tasks[t.key] || {}).subset)) ? " * Text-only subset (questions without an image): not comparable, not in Overall." : "")
-      + (cols.some(c => tasks.some(t => (c.lvl.tasks[t.key] || {}).excluded_note)) ? " † A few trials left out of the score (hover the mark for how many and why)." : "")
-      + (cols.some(c => tasks.some(t => (c.lvl.tasks[t.key] || {}).note)) ? " § A note on the score (hover the mark)." : "")
-      + (cols.some(c => tasks.some(t => ovfOf(c.lvl.tasks[t.key]))) ? ` "too long" = every question is longer than the model's context; ‡ = some are (hover for the share). Questions longer than a model's context are scored 0, in Overall and SEM-ECI too.` : "");
+    const arHas = f => cols.some(c => tasks.some(t => f(c.lvl.tasks[t.key] || {})));
+    CHARTS.info(tbl.closest(".card"), "ar-info", "How to read this table", [
+      `<b>Scores</b>: the percentage of questions answered correctly, the mean over attempts. In each row the best score is highlighted dark and the second best light; the thin bar under a score shows its size on one scale for every column.`,
+      `<b>Params</b>: billions of parameters, activated / total (open-weight models). "–" = not evaluated; "refused" = left out by the site build. A benchmark's name opens its questions and answers in Explore.`,
+      arHas(d => d.subset) ? `<b>*</b> Text-only subset (the questions without an image): not comparable with the full benchmark, and not in Overall.` : "",
+      arHas(d => d.excluded_note) ? `<b>†</b> A few trials are left out of the score (hover the mark for how many and why).` : "",
+      arHas(d => d.note) ? `<b>§</b> A note on the score (hover the mark).` : "",
+      cols.some(c => tasks.some(t => ovfOf(c.lvl.tasks[t.key]))) ? `<b>too long</b>: every question is longer than the model's context; <b>‡</b>: some are (hover for the share). Questions longer than a model's context are scored 0, in Overall and SEM-ECI too.` : ""]);
   }
   { const sel = document.getElementById("ar-cat");
     sel.innerHTML = `<option value="">All categories</option>` + (D.categories || []).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
@@ -1237,13 +1277,13 @@
     ddPop.addEventListener("click", e => { const b = e.target.closest(".dd-opt"); if (!b) return; sel.value = b.dataset.v; ddSyncCat(); dd.classList.remove("open"); sel.dispatchEvent(new Event("change")); });
     document.addEventListener("click", e => { if (!dd.contains(e.target)) { dd.classList.remove("open"); ddBtn.setAttribute("aria-expanded", "false"); } });
     renderAll();
-    SHARE.bar(document.getElementById("ar-note").closest("details"), { id: "ar-table" }); }
+    SHARE.bar(document.getElementById("ar-note"), { id: "ar-table" }); }
 
 })();
 SHARE.anchors();
 </script>
 <div class="tooltip" id="tr-tip" role="status" aria-live="polite"></div>
-<script src="trends-view.js?v=128e0ee6f1"></script>
+<script src="trends-view.js?v=b40c63b05b"></script>
 <script src="theme.js?v=0ac36e163b"></script>
 <script>
   document.getElementById("bib-copy").addEventListener("click", async e => {

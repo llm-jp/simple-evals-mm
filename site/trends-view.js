@@ -128,6 +128,7 @@
     const svg = document.getElementById("c-time"); clear(svg);
     document.getElementById("time-title").textContent = ttl("over time");
     document.getElementById("time-cap").innerHTML = CHARTS.eciSub(T, ik, "docs/?p=docs%2Fresults%2Fsem-eci.md#method");  // each model at its best setting
+    CHARTS.info(document.getElementById("time-card"), "time-info", "How the capability index (SEM-ECI) is calculated", CHARTS.eciHow(T, "docs/?p=docs%2Fresults%2Fsem-eci.md#method", (window.LB || {}).updated || ""));
     const best = Object.values(S.filter(vis).reduce((a, s) => { if (s.released && (!a[s.model_key] || s.index > a[s.model_key].index)) a[s.model_key] = s; return a; }, {}));
     const fP = CHARTS.frontier(best.filter(isProp), s => Date.parse(s.released), s => s.index);
     const fO = CHARTS.frontier(best.filter(s => !isProp(s)), s => Date.parse(s.released), s => s.index);
@@ -198,7 +199,7 @@
   function drawRank() {
     if (!document.getElementById("c-rank")) return;
     const svg = document.getElementById("c-rank"), rows = S.filter(shown).sort((a, b) => b.index - a.index); clear(svg);
-    document.getElementById("eci-rank-fn").textContent = `${idxName()}: ${T.n_questions.toLocaleString()} questions of ${T.benchmarks.length} benchmarks · ${effAll ? "every effort level" : "each model at its best setting"} · ${rows.length} settings shown · data as of ${(window.LB || {}).updated || ""}`;
+    document.getElementById("eci-rank-fn").textContent = "";
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg), M = nw ? {l: 12, r: 44, t: 8, b: 34} : {l: 270, r: 60, t: 12, b: 34}, rh = nw ? 38 : 26, H = M.t + M.b + Math.max(1, rows.length) * rh;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r);
@@ -254,7 +255,7 @@
   function bench() {
     syncURL();
     const svg = document.getElementById("c-bench"); if (!svg) return; clear(svg);
-    document.getElementById("bench-fn").textContent = `${pickedB.size} benchmark curve${pickedB.size === 1 ? "" : "s"} of ${idxName()} · ${effAll ? "every effort level" : "each model at its best setting"} · dots: the scores measured · data as of ${(window.LB || {}).updated || ""}`;
+    document.getElementById("bench-fn").textContent = "";
     const nw = narrow(), W = nw ? cw(svg) : wideW(svg), H = nw ? Math.round(W * 1.05) : 460, M = nw ? {l: 40, r: 12, t: 16, b: 44} : {l: 56, r: 150, t: 20, b: 44};
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const sx = v => M.l + (v - ymin) / (ymax - ymin) * (W - M.l - M.r), sy = v => H - M.b - v / 100 * (H - M.t - M.b);

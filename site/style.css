@@ -1050,10 +1050,18 @@ math { font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math; 
 .rank-name .rank-tag { font-size: 10px; font-weight: 400; fill: var(--text-muted); font-style: italic; }
 .effort-tag.to-tag { font-style: italic; }
 
-/* notes under the tables: one line ("Notes"), opened on demand */
-.cc-notes { margin-top: var(--s2); }
-.cc-notes > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); user-select: none; }
-.cc-notes > summary::-webkit-details-marker { display: none; }
-.cc-notes > summary::before { content: "\25B8"; font-size: 11px; color: var(--text-muted); transition: transform .15s; }
-.cc-notes[open] > summary::before { transform: rotate(90deg); }
-.cc-notes > .note { margin-top: 6px; }
+
+/* expandable explanations (as Artificial Analysis): a ruled row "(i) title ... +", paragraphs when open */
+.info-x { margin-top: var(--s2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.info-x + .info-x { margin-top: 0; border-top: 0; }
+.info-x > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 2px; font-size: 13px; color: var(--text-secondary); user-select: none; }
+.info-x > summary::-webkit-details-marker { display: none; }
+.info-x > summary:hover { color: var(--text-primary); }
+.info-x .ix-i { width: 15px; height: 15px; flex: none; color: var(--text-muted); }
+.info-x .ix-t { flex: 1; }
+.info-x .ix-p::before { content: "+"; font-size: 18px; line-height: 1; color: var(--text-muted); }
+.info-x[open] .ix-p::before { content: "\2212"; }
+.info-x .ix-body { padding: 0 2px 12px 25px; max-width: 820px; }
+.info-x .ix-body p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.6; color: var(--text-secondary); }
+.info-x .ix-body p:last-child { margin-bottom: 0; }
+.info-x .ix-body b { color: var(--text-primary); font-weight: 600; }
