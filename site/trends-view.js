@@ -186,7 +186,7 @@
     const only = HLM.size ? pts.filter(p => HLM.has(p.s.model_key)).sort((a, b) => b.s.index - a.s.index)
       : flagOnly ? [...pts].sort((a, b) => (rec.has(b.s) - rec.has(a.s)) || b.s.index - a.s.index)
       : [...pts.filter(p => rec.has(p.s)).sort((a, b) => b.s.index - a.s.index), ...pts.filter(p => !rec.has(p.s) && p.s.logo === "llmjp")];
-    document.getElementById("time-fn").textContent = `${idxName()}: ${T.n_questions.toLocaleString()} questions of ${T.benchmarks.length} benchmarks · ${flagOnly ? `points: the ${pts.length} flagship releases (of ${best.length} models); lines: the running best of every model` : "each model at its best setting shown"}, by release date · data as of ${(window.LB || {}).updated || ""} · Lines connect the models evaluated here; earlier releases that were not evaluated are not shown.`;
+    // no footnote: the subtitle says what the index is; the toggle says which points are shown
     labels(svg, pts, W, M, s => s.model, only, nw ? 10 : 12, Infinity, avoid);
   }
 
