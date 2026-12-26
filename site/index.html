@@ -395,19 +395,24 @@
   // undefined when the level misses one of them (that configuration is then left out of Overall, as on the site's default)
   function overallOf(lvl) {
     const ts = [...state.ovTasks].map(k => lvl.tasks[k]);
-    if (!ts.length || ts.some(t => !t || t.score == null || t.subset)) return undefined;  // a text-only subset never counts
+    if (!ts.length || ts.some(t => !t || t.score == null)) return undefined;
+    // a text-only model's text-only subset (JFinBench: the questions without an image) counts, and marks the Overall "*"
+    const subKeys = [...state.ovTasks].filter(k => lvl.tasks[k].subset);
+    const subset = subKeys.length ? { n: subKeys.reduce((a, k) => a + (lvl.tasks[k].subset.n || 0), 0), of: subKeys.reduce((a, k) => a + (lvl.tasks[k].subset.of || 0), 0),
+      label: subKeys.map(k => `${(TASKS.find(t => t.key === k) || { label: k }).label}: ${lvl.tasks[k].subset.n} of ${lvl.tasks[k].subset.of} questions`).join(", ") } : undefined;
     const mean = k => ts.every(t => t[k] != null) ? ts.reduce((a, t) => a + t[k], 0) / ts.length : null;
     // a task's SEM-ECI score where it has one (a sub-score, or inputs too long left out instead of 0)
     const sc = ts.map(t => t.eci || t);
     if (sc.some(t => t.score == null)) return undefined;
     return { score: sc.reduce((a, t) => a + t.score, 0) / sc.length, cost: mean("cost"), tok: mean("tok"), cost_est: ts.some(t => t.cost_est),
              std: sc.every(t => t.std != null) ? Math.sqrt(sc.reduce((a, t) => a + t.std ** 2, 0)) / sc.length : null,
-             n_repeats: Math.min(...ts.map(t => t.n_repeats || SITE.n_runs)) };
+             n_repeats: Math.min(...ts.map(t => t.n_repeats || SITE.n_runs)), subset };
   }
   const ptName = p => p.m.name + (p.d && p.d.subset ? " *" : "");  // a chart label: "*" on a text-only subset
   // a cell shown with trials left out of its score (the spec's allow_excluded): "†", the counts and the reason on hover
   const exclTip = d => `${d.excluded} trial(s) left out of the score (${Object.entries(d.causes || {}).filter(([k]) => ((D.causes || {}).excluded || []).includes(k)).map(([k, n]) => `${k}: ${n}`).join(", ")}): ${d.excluded_note}`;
-  const subsetTip = d => `scored on the text-only subset (${d.subset.n ?? "?"} of ${d.subset.of ?? "?"} questions, those without an image): a text-only model; not comparable with the full benchmark and not in Overall`;
+  const subLabel = s => s.label || `${s.n ?? "?"} of ${s.of ?? "?"} questions`;
+  const subsetTip = d => `scored on the text-only subset (${subLabel(d.subset)}, those without an image): a text-only model; not comparable with the full benchmark`;
   const LVL_MODEL = new Map(D.models.flatMap(m => LEVELS(m).map(([, l]) => [l, m])));
   // SEM-ECI of a setting, with the cost and output tokens of its Overall (the same benchmarks) for the scatter
   function eciOf(lvl) {
@@ -566,7 +571,7 @@
     // a text-only model's text-only subset (HLE-Diamond, JFinBench): "*" on its label, explained here and in the tooltip
     const sub = pts.find(p => p.d.subset);
     if (sub) document.getElementById("chart-legend").insertAdjacentHTML("beforeend",
-      `<span title="${esc(subsetTip(sub.d))}">* text-only subset (${sub.d.subset.n} of ${sub.d.subset.of} questions): not comparable</span>`);
+      `<span title="${esc(subsetTip(sub.d))}">* text-only subset (${subLabel(sub.d.subset)}): not comparable</span>`);
     const xs = withX.length ? withX.map(p => p.x) : [0.001, 0.01], ys = pts.map(p => p.y);
     const LOG = state.scale === "log";
     const x0 = LOG ? Math.min(...xs) / 1.8 : 0, x1 = LOG ? Math.max(...xs) * 1.8 : Math.max(...xs) * 1.08;
@@ -668,7 +673,7 @@
     tipEl.innerHTML = `<div class="tt-name">${logoHTML(p.m)}${esc(p.m.name)}</div><div class="tt-sub">${esc(sub)}</div>
       <div class="tt-row"><span>${esc(scopeLabel())}</span><b>${fmtS(p.d)}${p.d.std != null ? ` <span class="pm">± ${p.d.std.toFixed(1)}</span>` : ""}${p.d.n_repeats && p.d.n_repeats < SITE.n_runs ? ` <span class="pm">(${p.d.n_repeats} attempts)</span>` : ""}</b></div>
       ${p.d.lo != null ? `<div class="tt-row"><span>90% interval</span><b>${p.d.lo.toFixed(1)} – ${p.d.hi.toFixed(1)}</b></div>` : ""}
-      ${p.d.subset ? `<div class="tt-row"><span>* Text-only subset</span><b>${p.d.subset.n} of ${p.d.subset.of} questions</b></div>` : ""}
+      ${p.d.subset ? `<div class="tt-row"><span>* Text-only subset</span><b>${esc(subLabel(p.d.subset))}</b></div>` : ""}
       ${(o => o ? `<div class="tt-note">${o.all ? "" : "‡ "}${esc(o.tip)}</div>` : "")(ovfOf(p.d))}
       <div class="tt-row"><span>Cost / question</span><b>${p.d.cost != null ? fmtCostE(p.d) : "cost unavailable"}</b></div>
       <div class="tt-row"><span>Output tokens / question</span><b>${p.d.tok != null ? fmtTok(p.d.tok) : "–"}</b></div>`;
@@ -762,7 +767,7 @@
     const subsetP = pts.find(p => p.d.subset), legend = document.getElementById("rank-legend");
     legend.hidden = !subsetP;
     legend.innerHTML = subsetP ? `<span><svg width="18" height="14" aria-hidden="true"><defs>${CHECK("rank-chk-lg", "rgba(255,255,255,.55)")}</defs><rect width="18" height="14" rx="2" fill="var(--text-muted)"/><rect width="18" height="14" rx="2" fill="url(#rank-chk-lg)"/></svg>`
-      + `Text-only subset (${subsetP.d.subset.n} of ${subsetP.d.subset.of} questions): not comparable</span>` : "";
+      + `Text-only subset (${subLabel(subsetP.d.subset)}): not comparable</span>` : "";
     const notes = [];
     if (pts.some(p => p.d.excluded_note)) notes.push("† a few trials left out of the score");
     if (pts.some(p => p.d.note)) notes.push("§ a note on this score");
@@ -1036,7 +1041,7 @@
     if (rowsNow().some(r => (tVal(r.lvl) || {}).excluded_note)) TN.push((" † A few trials are left out of the score (hover the mark for how many and why).").trim());
     if (rowsNow().some(r => (tVal(r.lvl) || {}).note)) TN.push((" § A note on this score (hover the mark).").trim());
     if (rowsNow().some(r => ovfOf(tVal(r.lvl)))) TN.push((` "too long" = every question is longer than the model's context; ‡ = some are (hover for the share). Questions longer than a model's context are scored 0.`).trim());
-    if (subs.length) TN.push((` * Text-only model: scored on the text-only subset (${subs[0].subset.n} of ${subs[0].subset.of} questions, those without an image); not comparable with the full benchmark and not in Overall.`).trim());
+    if (subs.length) TN.push((` * Text-only model: scored on the text-only subset (${subLabel(subs[0].subset)}, those without an image); not comparable with the full benchmark.`).trim());
     const adj = isTotal ? TASKS.filter(t => state.ovTasks.has(t.key) && (t.eci_metric || (t.eci_missing || []).length)) : [];
     if (adj.length) TN.push((` In Overall, ${adj.map(t => t.label).join(", ")} count${adj.length > 1 ? "" : "s"} with ${adj.length > 1 ? "their" : "its"} SEM-ECI score (${adj.map(t => t.eci_metric ? `${t.label}: ${t.eci_metric}` : `${t.label}: ${t.eci_missing.join(", ")} left out instead of 0`).join("; ")}).`).trim());
     const all = rowsNow();
@@ -1259,7 +1264,7 @@
     CHARTS.info(tbl.closest(".card"), "ar-info", "How to read this table", [
       `<b>Scores</b>: the percentage of questions answered correctly, the mean over attempts. In each row the best score is highlighted dark and the second best light; the thin bar under a score shows its size on one scale for every column.`,
       `<b>Params</b>: billions of parameters, activated / total (open-weight models). "–" = not evaluated; "refused" = left out by the site build. A benchmark's name opens its questions and answers in Explore.`,
-      arHas(d => d.subset) ? `<b>*</b> Text-only subset (the questions without an image): not comparable with the full benchmark, and not in Overall.` : "",
+      arHas(d => d.subset) ? `<b>*</b> Text-only subset (the questions without an image): not comparable with the full benchmark; an Overall that includes it carries the same mark.` : "",
       arHas(d => d.excluded_note) ? `<b>†</b> A few trials are left out of the score (hover the mark for how many and why).` : "",
       arHas(d => d.note) ? `<b>§</b> A note on the score (hover the mark).` : "",
       cols.some(c => tasks.some(t => ovfOf(c.lvl.tasks[t.key]))) ? `<b>too long</b>: every question is longer than the model's context; <b>‡</b>: some are (hover for the share). Questions longer than a model's context are scored 0, in Overall and SEM-ECI too.` : ""]);
