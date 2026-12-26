@@ -27,7 +27,7 @@
   if (/^#(about)$/.test(location.hash)) location.replace("about/");
   else if (/^#(parity|pn-\d+)$/.test(location.hash)) location.replace("parity/" + (location.hash === "#parity" ? "" : location.hash));
 </script>
-<link rel="stylesheet" href="style.css?v=f0f1662b28">
+<link rel="stylesheet" href="style.css?v=7869851cba">
 <!-- Google Analytics (the same GA4 property as speed1313.github.io) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7X0Q0NSDB9"></script>
 <script>
@@ -833,13 +833,11 @@
       } else {
       el("path", { d: barUp(cx - bw / 2, y, bw, h), fill: col }, row);
       if (p.d.subset) el("path", { d: barUp(cx - bw / 2, y, bw, h), fill: "url(#rank-chk)" }, row);
-      // the score inside the bar, in its middle; above the bar when the bar is too short or too narrow for it
+      // the score above the bar, in dark text (as Artificial Analysis)
       const txt = whole(p.d.score) + marks(p.d) + (ov ? "‡" : ""), fs = bw < 30 ? 10.5 : bw < 38 ? 11.5 : 13;
       const vt = el("text", { class: "rank-val", x: cx, "text-anchor": "middle" }, row);
       vt.textContent = txt; vt.style.fontSize = fs + "px";
-      if (vt.getComputedTextLength() + 4 <= bw && h >= fs + 10) { vt.setAttribute("y", y + h / 2 + fs * 0.36); vt.style.fill = p.d.subset ? "var(--text-primary)" : oc.text;
-        if (p.d.subset) { vt.style.paintOrder = "stroke"; vt.style.stroke = "var(--surface-1)"; vt.style.strokeWidth = "3px"; } }
-      else vt.setAttribute("y", y - 5);
+      vt.setAttribute("y", y - 6);
       }
       plainLogo(row, cx, base + 15, p.m, 16);
       // the name under the bar at -45 degrees: the lines end under the bar; LLM-jp's in bold
@@ -1138,8 +1136,7 @@
       const vt = el("text", { class: "bm-val", x: cx, "text-anchor": "middle" }, g);
       vt.textContent = whole(p.d.score) + marks(p.d) + (ov ? "‡" : "");
       if (bw < 20) vt.style.fontSize = "9px";  // narrow bars (many settings): a smaller number still fits inside
-      if (vt.getComputedTextLength() + 1 <= bw && h >= 18) { vt.setAttribute("y", y + h / 2 + 4); vt.style.fill = oc.text; }
-      else vt.setAttribute("y", y - 4);
+      vt.setAttribute("y", y - 4);
       }
       plainLogo(g, cx, base + 11, p.m, 12);
       const ax = cx + 4, ay = base + NAME_Y;

@@ -693,7 +693,7 @@ table.ar th.ar-task a:hover { text-decoration: underline; }
 .rank-scroll-wrap::after { right: 0; background: linear-gradient(to left, var(--surface-1), transparent); }
 .rank-scroll-wrap.more-left::before, .rank-scroll-wrap.more-right::after { opacity: 1; }
 #rank .rank-grid { stroke: var(--grid-dot); stroke-width: 1; stroke-dasharray: 2 3; }
-#rank .rank-name { fill: var(--text-secondary); font-size: 12px; font-weight: 500; }
+#rank .rank-name { fill: var(--text-primary); font-size: 12px; font-weight: 500; }
 #rank .rank-val { fill: var(--text-primary); font-weight: 650; font-variant-numeric: tabular-nums; }
 #rank .rank-row { cursor: pointer; outline: none; }
 #rank .rank-hit { fill: transparent; stroke: none; }
@@ -938,7 +938,7 @@ footer.site-foot .canary-foot { margin-top: var(--s1); color: var(--text-muted);
 .bm-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 svg.bm-svg { display: block; height: auto; max-width: none; cursor: pointer; }
 .bm-svg .rank-grid { stroke: var(--grid-dot); stroke-width: 1; stroke-dasharray: 2 3; }
-.bm-svg .bm-name { font-size: 10.5px; fill: var(--text-secondary); font-weight: 500; }
+.bm-svg .bm-name { font-size: 10.5px; fill: var(--text-primary); font-weight: 500; }
 .bm-svg .bm-val { font-size: 10.5px; font-weight: 650; fill: var(--text-primary); font-variant-numeric: tabular-nums; }
 .bm-svg .bm-more, .bm-svg .bm-empty, .bm-svg .bm-axis { font-size: 10.5px; fill: var(--text-muted); }
 .bm-svg .faded { opacity: .22; }
