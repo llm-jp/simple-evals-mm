@@ -138,7 +138,7 @@
     const T0 = nw ? 40 : 18;  // no summary lines above the plot (the gap is the bracket at the right end)
     const H = (nw ? Math.round(W * 1.05) : 470) + (nw ? T0 - 36 : 0), M = nw ? {l: 42, r: 12, t: Math.max(36, T0), b: 44} : {l: 56, r: 118, t: Math.max(40, T0), b: 44};
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    CHARTS.mark(svg, W - (nw ? M.r : 24), 16, "../assets/llm-jp-logo.png");
+    CHARTS.mark(svg, W - (nw ? M.r : 24), 16, "assets/llm-jp-logo.png");  // runs on the home page (site root)
     const shownOrgs = new Set(best.map(s => s.dev));
     CHARTS.orgLegend(document.getElementById("tr-legend"), orgs.filter(o => shownOrgs.has(o.dev)), HL);
     if (!best.length) { el("text", {x: W / 2, y: H / 2, "text-anchor": "middle"}, svg, "No configuration selected (Configs)."); return; }
