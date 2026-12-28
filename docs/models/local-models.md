@@ -279,6 +279,31 @@ temperature 1.0, top_p 0.95 and top_k 64. The template writes `Current date: <to
 `current_date` is given; the preset sends the fixed date of the LLM-jp-4.1 models (`2026-10-01`), so a job resumed on
 another day sends the same prompt.
 
+### Nemotron 3.5 Super VL
+
+NVIDIA's Nemotron 3.5 Super VL (120B in total, 12B active: a Mamba-2 / attention hybrid MoE with a C-RADIO vision
+encoder; images and video; up to 1M tokens of context) is in vLLM's model registry (`NemotronH_Omni_Reasoning_V3`;
+the card names vLLM 0.32 and later). It runs on vLLM 0.35.0 with no patch. The BF16 checkpoint (about 249 GB) needs
+four H200 for one replica, so one node of 8 H200 serves two (`--dp 2 --tp 4`); the image processor is the
+checkpoint's remote code (`--trust-remote-code`), and the reasoning is split by vLLM's `nemotron_v3` parser:
+
+```bash
+sem serve vllm nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 \
+    --engine-venv /path/to/vllm-venv --dp 2 --tp 4 \
+    --manifest jobs/_servers/nemotron35.json \
+    -- --trust-remote-code --reasoning-parser nemotron_v3
+```
+
+The efforts are the chat template's `enable_thinking`: `none` (off) and `high` (on, the template's default). The
+card's third level, "on (medium)", sets `medium_effort` as well; it is not an effort here, and runs with
+`--model-arg extra_body='{"chat_template_kwargs": {"enable_thinking": true, "medium_effort": true}}'`.
+The preset sends the card's general sampling (temperature 1.0, top_p 0.95, as in `generation_config.json`) for
+every task: vision tasks also run at it, although the card suggests temperature 0.6 for vision (`--temperature 0.6`
+runs that setting). The card's serving
+examples limit a request to one image (memory at 1M tokens of context); vLLM's default (999 per prompt) is kept, so
+multi-image tasks run. An image takes 256 to 3,328 tokens (1,024 to 13,312 patches of 16 px, downsampled by 2 x 2).
+The card's MTP speculative decoding is not used.
+
 ## On a cluster
 
 Serve and run in the same batch job, so the server stops with it. `pbs/run_eval.sh` is a PBS example: it starts
