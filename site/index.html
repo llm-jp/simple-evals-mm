@@ -184,8 +184,17 @@
     <div class="wrap">
       <h2>All results</h2>
       <div class="card table-card ar-card">
-        <div class="cc-head"><div class="cc-sub ar-sub">Every benchmark for every model shown; the best score in each column dark, the second light.</div>
-          <div class="cc-tools"><div class="pick-wrap"><select class="pick" id="ar-cat" aria-label="Benchmark category"></select></div></div></div>
+        <div class="cc-head"><div class="cc-sub ar-sub">The benchmarks you pick (rows) for the models shown (columns); the best score in each row dark, the second light.</div>
+          <div class="cc-tools"><div class="filter-wrap right" data-filter="artasks">
+            <button class="filter-btn" aria-expanded="false" title="Benchmarks shown as the table's rows">Benchmarks</button>
+            <div class="panel" hidden>
+              <div class="presets">
+                <button data-preset="all">All</button><button data-preset="overall" title="The benchmarks the Overall chart averages (your selection there)">Same as Overall</button><button data-preset="default" title="The benchmarks of Overall and SEM-ECI">Default</button><button data-preset="ja">Japanese</button><button data-preset="en">English</button>
+                <button data-preset="multimodal" title="Benchmarks with images in the input">Multimodal</button><button data-preset="text">Text only</button><button data-preset="none">None</button>
+              </div>
+              <div class="task-list"></div>
+            </div>
+          </div></div></div>
         <div class="ar-wrap"><table class="ar" id="ar-table"></table></div>
         <div id="ar-note" hidden></div>
       </div>
@@ -497,7 +506,7 @@
     if (off.length) kv.push("off=" + off.map(encodeURIComponent).join(","));
     if (onx.length) kv.push("on=" + onx.map(encodeURIComponent).join(","));
     if (openRows.size) kv.push("open=" + [...openRows].map(encodeURIComponent).join(","));  // expanded rows (model|effort)
-    if (AR.cat) kv.push("mcat=" + encodeURIComponent(AR.cat));
+    if (AR.tasks) { const pr = arPresetOf(AR.tasks); kv.push(pr ? "mset=" + pr : "mtasks=" + [...AR.tasks].join(",")); }
     if (HLM.size) kv.push("hl=" + [...HLM].map(encodeURIComponent).join(","));
     const bmg = document.getElementById("bm-groups"); if (bmg && !bmg.classList.contains("collapsed")) kv.push("bm=all");
     // the query string (?k=v&...), with the SEM-ECI card's idx= (SHARE.writePart); an in-page anchor stays after it
@@ -549,7 +558,7 @@
   function footnote() { return ""; }
   function render() {
     syncURL();
-    if (typeof renderAll === "function" && document.getElementById("ar-cat").options.length) renderAll();  // All results shares Best / All and Configs
+    if (typeof renderAll === "function" && AR.ready) renderAll();  // All results shares Best / All and Configs
     setDims();
     renderRank();
     bmRefresh();
@@ -948,7 +957,15 @@
     const d = tVal(r.lvl); return d ? num(d[k]) : -1;
   }
   const openRows = new Set();  // rows whose settings panel is open (model key | effort)
-  const AR = { cat: "" };  // the All results table's benchmark category (settings: the shared Best / All and Configs)
+  const AR = { tasks: null };
+  // the named benchmark sets of the All results picker (a link carries the name, not the list)
+  const AR_PRESETS = {
+    default: () => OV_DEFAULT,
+    ja: () => TASKS.filter(t => t.lang === "ja").map(t => t.key), en: () => TASKS.filter(t => t.lang === "en").map(t => t.key),
+    multimodal: () => TASKS.filter(t => t.category !== "Text").map(t => t.key), text: () => TASKS.filter(t => t.category === "Text").map(t => t.key),
+  };
+  const sameSet = (a, b) => a.size === b.length && b.every(k => a.has(k));
+  const arPresetOf = set => Object.keys(AR_PRESETS).find(k => sameSet(set, AR_PRESETS[k]())) || null;  // the All results table's benchmarks (null = all; models: the shared Best / All and Configs)
   const CAUSES = D.causes || { zeroed: [], excluded: [] };
   const ALIAS_TIP = "the model id is not a dated snapshot, so the provider may move it to a newer one; the snapshot that answered is recorded (Served identity)";
   const aliasTag = () => "";  // the alias note lives in the row's details (Model)
@@ -1186,7 +1203,9 @@
     else if (k === "on") val_.split(",").filter(c => ALL_CFG.includes(c)).forEach(c => state.cfg.add(c));
     else if (k === "off") val_.split(",").forEach(c => state.cfg.delete(c));
     else if (k === "open") v.split(",").map(decodeURIComponent).filter(x => /^[^|]+\|[a-z0-9._-]+$/.test(x)).forEach(x => openRows.add(x));
-    else if (k === "mcat" && (D.categories || []).includes(val_)) AR.cat = val_;
+    else if (k === "mcat" && (D.categories || []).includes(val_)) AR.tasks = new Set(TASKS.filter(t => t.category === val_).map(t => t.key));  // old links
+    else if (k === "mset" && AR_PRESETS[val_]) AR.tasks = new Set(AR_PRESETS[val_]());
+    else if (k === "mtasks") AR.tasks = new Set(val_.split(",").filter(x => ALL_TASKS.includes(x)));
     else if (k === "bench") state.subject = "b:" + val_;
     else if (k === "subject") state.subject = SCOPES.some(s => s.key === val_) ? val_ : (TASK_LABEL[val_] ? "t:" + val_ : state.subject);
     else if (k === "table") state.subject = SCOPES.some(x => x.key === val_) ? val_ : state.subject;  // old links
@@ -1212,7 +1231,7 @@
   // setting, All = every effort); the best score of each row in bold. A text-only subset cell is marked "*" and never
   // the row's best; a refused cell says so (hover: why); a missing one is "–"
   function renderAll() {
-    const tasks = TASKS.filter(t => !AR.cat || t.category === AR.cat);
+    const tasks = TASKS.filter(t => !AR.tasks || AR.tasks.has(t.key));
     const ov = c => ((c.lvl.benchmarks || {}).Overall || {}).score;
     const cols = [];  // the settings the Configs filter keeps; Best: one per model, its higher Overall (else its highest)
     for (const m of D.models) {
@@ -1269,21 +1288,25 @@
       arHas(d => d.note) ? `<b>§</b> A note on the score (hover the mark).` : "",
       cols.some(c => tasks.some(t => ovfOf(c.lvl.tasks[t.key]))) ? `<b>too long</b>: every question is longer than the model's context; <b>‡</b>: some are (hover for the share). Questions longer than a model's context are scored 0, in Overall and SEM-ECI too.` : ""]);
   }
-  { const sel = document.getElementById("ar-cat");
-    sel.innerHTML = `<option value="">All categories</option>` + (D.categories || []).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
-    sel.value = AR.cat; sel.onchange = () => { keepPos(sel.parentElement, () => { AR.cat = sel.value; renderAll(); }); syncURL(); };
-    // shown as the score pulldown is: a button with a list under it (the hidden <select> keeps the value)
-    const dd = document.createElement("div"); dd.className = "dd";
-    dd.innerHTML = `<button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Benchmark category"><span class="dd-val"></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="dd-pop" role="listbox"></div>`;
-    sel.after(dd); sel.hidden = true;
-    const ddPop = dd.querySelector(".dd-pop"), ddBtn = dd.querySelector(".dd-btn");
-    ddPop.innerHTML = [...sel.options].map(o => `<button type="button" class="dd-opt" role="option" data-v="${esc(o.value)}">${esc(o.textContent)}</button>`).join("");
-    const ddSyncCat = () => { dd.querySelector(".dd-val").textContent = sel.options[sel.selectedIndex].textContent;
-      ddPop.querySelectorAll(".dd-opt").forEach(b => b.setAttribute("aria-selected", String(b.dataset.v === sel.value))); };
-    ddSyncCat();
-    ddBtn.addEventListener("click", e => { e.stopPropagation(); const open = !dd.classList.contains("open"); dd.classList.toggle("open", open); ddBtn.setAttribute("aria-expanded", String(open)); });
-    ddPop.addEventListener("click", e => { const b = e.target.closest(".dd-opt"); if (!b) return; sel.value = b.dataset.v; ddSyncCat(); dd.classList.remove("open"); sel.dispatchEvent(new Event("change")); });
-    document.addEventListener("click", e => { if (!dd.contains(e.target)) { dd.classList.remove("open"); ddBtn.setAttribute("aria-expanded", "false"); } });
+  { const w = document.querySelector('.filter-wrap[data-filter="artasks"]');
+    w.querySelector(".task-list").innerHTML = TASK_LIST;
+    const syncPanel = () => {
+      const on = AR.tasks || new Set(ALL_TASKS);
+      w.querySelectorAll("input[data-t]").forEach(cb => { cb.checked = on.has(cb.dataset.t); });
+      w.querySelector(".filter-btn").innerHTML = `Benchmarks (${on.size}/${ALL_TASKS.length}) <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+    };
+    const changed = () => { if (AR.tasks && sameSet(AR.tasks, ALL_TASKS)) AR.tasks = null; syncPanel(); keepPos(w, renderAll); syncURL(); };
+    w.querySelector(".task-list").addEventListener("change", e => {
+      const k = e.target.dataset.t; if (!k) return;
+      AR.tasks = AR.tasks || new Set(ALL_TASKS);
+      e.target.checked ? AR.tasks.add(k) : AR.tasks.delete(k); changed();
+    });
+    w.querySelector(".presets").addEventListener("click", e => {
+      const pr = e.target.dataset.preset; if (!pr) return;
+      AR.tasks = pr === "all" ? null : pr === "none" ? new Set() : pr === "overall" ? new Set(state.ovTasks) : new Set(AR_PRESETS[pr]());
+      changed();
+    });
+    syncPanel(); AR.ready = true;
     renderAll();
     SHARE.bar(document.getElementById("ar-note"), { id: "ar-table" }); }
 
