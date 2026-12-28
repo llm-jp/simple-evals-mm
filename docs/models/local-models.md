@@ -307,6 +307,64 @@ numerics. Ergo always reasons unless `enable_thinking` is false: the efforts are
 preset sends the card's sampling, temperature 1.0 and top_p 0.99; the card's maximum output is 131,072 tokens,
 which a job sets with `--max-output-tokens 131072`. SGLang 1.0.1 has Ergo, but its MXFP4 kernels need Blackwell.
 
+### Mistral 5 Flash Preview
+
+Mistral's NemoChonk-Flash-422B-A24B-Preview ("Mistral 5 Flash", 422B in total, 24B active; text and image input;
+1M tokens of context) is a Mistral-format checkpoint (`params.json`, `tekken.json`; the routed experts MXFP4, about
+258 GB). vLLM 0.36.0 does not have it; vLLM's main branch does since PR #75326. Install the nightly wheel of a main
+commit, pinned, in its own venv:
+
+```bash
+V=/path/to/vllm-mistral5-venv
+REV=38360287b4a048aad89c34e0d4056582662b9b52
+uv venv $V --python 3.12 && uv pip install --python $V/bin/python \
+    "vllm==0.36.0rc1.dev866+g38360287b" \
+    --extra-index-url https://wheels.vllm.ai/$REV \
+    --extra-index-url https://download.pytorch.org/whl/cu132 \
+    --index-strategy unsafe-best-match --prerelease=allow
+```
+
+The card's command serves it with `--tokenizer-mode mistral`: `mistral_common` renders the prompt from `tekken.json`
+(there is no Jinja template), so `sem serve` passes no `--chat-template` and records `tekken.json`'s sha256 and the
+`mistral_common` version in its place; vLLM then refuses `chat_template_kwargs` in a request, and the preset sends
+none. One replica needs four H200, so one node serves two:
+
+```bash
+sem serve vllm mistralai/NemoChonk-Flash-422B-A24B-Preview \
+    --engine-venv /path/to/vllm-mistral5-venv --dp 2 --tp 4 \
+    --manifest jobs/_servers/mistral5flash.json -- --tokenizer-mode mistral \
+    --config-format mistral --load-format mistral --reasoning-parser mistral
+```
+
+The efforts are the request's `reasoning_effort`: `low`, `high` (the card's default) and `max`; thinking cannot be
+turned off. The preset sends the card's sampling: temperature 1.0, top_p 1.0 and min_p 0.005. The card's MTP
+speculative decoding is not used.
+
+### Nemotron 3.5 Super VL
+
+NVIDIA's Nemotron 3.5 Super VL (120B in total, 12B active: a Mamba-2 / attention hybrid MoE with a C-RADIO vision
+encoder; images and video; up to 1M tokens of context) is in vLLM's model registry (`NemotronH_Omni_Reasoning_V3`;
+the card names vLLM 0.32 and later). It runs on vLLM 0.35.0 with no patch. The BF16 checkpoint (about 249 GB) needs
+four H200 for one replica, so one node of 8 H200 serves two (`--dp 2 --tp 4`); the image processor is the
+checkpoint's remote code (`--trust-remote-code`), and the reasoning is split by vLLM's `nemotron_v3` parser:
+
+```bash
+sem serve vllm nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 \
+    --engine-venv /path/to/vllm-venv --dp 2 --tp 4 \
+    --manifest jobs/_servers/nemotron35.json \
+    -- --trust-remote-code --reasoning-parser nemotron_v3
+```
+
+The efforts are the chat template's `enable_thinking`: `none` (off) and `high` (on, the template's default). The
+card's third level, "on (medium)", sets `medium_effort` as well; it is not an effort here, and runs with
+`--model-arg extra_body='{"chat_template_kwargs": {"enable_thinking": true, "medium_effort": true}}'`.
+The preset sends the card's general sampling (temperature 1.0, top_p 0.95, as in `generation_config.json`) for
+every task: vision tasks also run at it, although the card suggests temperature 0.6 for vision (`--temperature 0.6`
+runs that setting). The card's serving
+examples limit a request to one image (memory at 1M tokens of context); vLLM's default (999 per prompt) is kept, so
+multi-image tasks run. An image takes 256 to 3,328 tokens (1,024 to 13,312 patches of 16 px, downsampled by 2 x 2).
+The card's MTP speculative decoding is not used.
+
 ## On a cluster
 
 Serve and run in the same batch job, so the server stops with it. `pbs/run_eval.sh` is a PBS example: it starts

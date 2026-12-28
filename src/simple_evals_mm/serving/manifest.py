@@ -46,7 +46,7 @@ TOKENIZE_PATHS = ("/tokenize", "/v1/tokenize")
 PROBE_DATE = datetime(2000, 1, 1, tzinfo=UTC)
 CLOCK_DEFAULT = re.compile(
     r"""\bset\s+([A-Za-z_]\w*)\s*=\s*(?:\1\s*\|\s*default\(\s*)?strftime_now\(\s*(['"])(.*?)\2\s*\)""")
-SECRET_FLAG = re.compile(r"(?:api[-_]?key|token|secret|password)", re.IGNORECASE)
+SECRET_FLAG = re.compile(r"(?:api[-_]?key|token(?!izer)|secret|password)", re.IGNORECASE)  # not --tokenizer[-mode]
 
 
 class ManifestError(UserError, RuntimeError):

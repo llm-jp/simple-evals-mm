@@ -307,7 +307,8 @@ def engine_problems(ident: dict) -> list[str]:
 # ---------------------------------------------------------------- model
 MODEL_FILES = ("config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json", "tokenizer.model",
                "special_tokens_map.json", "added_tokens.json", "vocab.json", "merges.txt", "chat_template.jinja",
-               "chat_template.json", "preprocessor_config.json", "processor_config.json", "video_preprocessor_config.json")
+               "chat_template.json", "preprocessor_config.json", "processor_config.json", "video_preprocessor_config.json",
+               "params.json", "tekken.json")  # the last two: Mistral-format checkpoints (vLLM --config-format mistral)
 WEIGHT_EXT = (".safetensors", ".bin", ".pt", ".pth", ".gguf")
 WEIGHTS_NOTE = ("weights by size + mtime (local directory) or by the HF cache blob name, which is the file's LFS "
                 "sha256; full hashing of the weights is too slow for every launch")
