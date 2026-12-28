@@ -272,6 +272,48 @@ def test_refusal_served_without_manifest_selection_and_spec(lb):
     assert "job effort None is not the setting's effort high" in reasons["a"] and "not found" in reasons["b"]
 
 
+def test_superseded_by_is_checked_and_carried_to_the_page(lb):
+    """A model's `superseded_by` (a newer version; the Leaderboard pages hide the older one by default) must name
+    another model row, and reaches data.js."""
+    _clean(lb)
+    p = lb["spec"]([{"label": "a", "job": "j"}])
+    with open(p) as f:
+        doc = json.load(f)
+    doc["models"].append({**doc["models"][0], "key": "m2", "name": "Model 2"})
+    doc["models"][0]["superseded_by"] = "m2"
+    with open(p, "w") as f:
+        json.dump(doc, f)
+    data, _ = lb["build"](p)
+    rows = {m["key"]: m for m in data["models"]}
+    assert rows["m"]["superseded_by"] == "m2" and "superseded_by" not in rows["m2"]
+    for bad in ("nope", "m"):
+        doc["models"][0]["superseded_by"] = bad
+        with open(p, "w") as f:
+            json.dump(doc, f)
+        with pytest.raises(leaderboard.SpecError, match="superseded_by must name another model key"):
+            leaderboard.load_spec(p)
+
+
+def test_flagship_is_checked_and_carried_to_the_page(lb):
+    """`flagship: true` (the SEM-ECI time charts' default points) must be a bool, and reaches data.js."""
+    _clean(lb)
+    p = lb["spec"]([{"label": "a", "job": "j"}])
+    with open(p) as f:
+        doc = json.load(f)
+    doc["models"].append({**doc["models"][0], "key": "m2", "name": "Model 2"})
+    doc["models"][0]["flagship"] = True
+    with open(p, "w") as f:
+        json.dump(doc, f)
+    data, _ = lb["build"](p)
+    rows = {m["key"]: m for m in data["models"]}
+    assert rows["m"]["flagship"] is True and "flagship" not in rows["m2"]
+    doc["models"][0]["flagship"] = "yes"
+    with open(p, "w") as f:
+        json.dump(doc, f)
+    with pytest.raises(leaderboard.SpecError, match="flagship must be true or false"):
+        leaderboard.load_spec(p)
+
+
 def test_allow_refs_accepts_a_recorded_ref(lb):
     st = _clean(lb)
     _edit_json(os.path.join(st.dir, "lock.json"), lambda d: d["datasets"]["arith"].update(data_lock="none"))
@@ -402,8 +444,10 @@ def test_data_js_has_the_keys_the_page_reads(lb):
     check("j", job, text=panel)
     check("c", cell, text=panel)
     check("p", cell["prov"], text=panel)
+    with open(os.path.join(SITE, "parity", "index.html"), encoding="utf-8") as f:  # the Parity page
+        parity_page = f.read()
     parity_js = script[script.index("function parityTitle"):script.index("function renderTable")] \
-        + script[script.index("// Parity with model cards"):]
+        + parity_page[parity_page.index("// Parity with model cards"):]
     optional_p = {"diff", "tol", "reason", "submetric", "ours", "card_name", "note", "link"}  # absent when not applicable
     check("p", set(cell["parity"]) | optional_p, text=parity_js)
     check("ep", job["endpoint"], text=panel)
@@ -721,3 +765,78 @@ def test_setting_labels_unique_and_eci_bool(lb):
         leaderboard.load_spec(lb["spec"]([{"label": "low", "job": "a"}, {"label": "low", "job": "b"}]))
     with pytest.raises(leaderboard.SpecError, match="must be a bool"):
         leaderboard.load_spec(lb["spec"]([{"label": "low", "job": "a", "eci": "no"}]))
+
+
+def test_every_open_weight_model_on_the_site_has_its_size():
+    """The size bands (Configs presets, the Trends page's open-weight-by-size chart) read each open-weight model's total
+    parameters (`params: {total, active}` in site/leaderboard.yaml, from its model card): every one has them."""
+    import yaml
+
+    spec = os.path.join(os.path.dirname(__file__), "..", "site", "leaderboard.yaml")
+    with open(spec, encoding="utf-8") as f:
+        models = yaml.safe_load(f)["models"]
+    missing = [m["key"] for m in models if m.get("type") != "proprietary"
+               and not (m.get("params") and float(m["params"]["total"]) > 0 and m["params"].get("active"))]
+    assert not missing, f"open-weight models without params (total, active): {missing}"
+
+
+
+def test_each_organisation_line_has_at_most_one_current_flagship():
+    """The SEM-ECI time charts show the flagship releases by default (Flagship / All models): a flagship is the
+    developer's top model of its line (developer x proprietary / open-weight, text-only models a line of their own) at
+    its release. So a line has one flagship per release date (the latest is the current one; none when the line's top
+    model is not evaluated), and an older flagship release that is superseded is superseded by a flagship."""
+    import re
+
+    import yaml
+
+    root = os.path.join(os.path.dirname(__file__), "..", "site")
+    with open(os.path.join(root, "leaderboard.yaml"), encoding="utf-8") as f:
+        models = yaml.safe_load(f)["models"]
+    by_key = {m["key"]: m for m in models}
+    lines = {}
+    for m in models:
+        if m.get("flagship"):
+            lines.setdefault((m["dev"], m.get("type") == "proprietary", bool(m.get("text_only"))), []).append(m)
+    for line, ms in lines.items():
+        dates = [m["released"] for m in ms]
+        assert len(dates) == len(set(dates)), f"{line}: two flagships released on one date: {[m['key'] for m in ms]}"
+    for m in models:
+        if m.get("flagship") and m.get("superseded_by"):
+            assert by_key[m["superseded_by"]].get("flagship"), f"{m['key']}: superseded by a model that is not a flagship"
+    with open(os.path.join(root, "data.js"), encoding="utf-8") as f:
+        page = json.loads(f.read().strip()[len("window.LB = "):-1])
+    assert ({m["key"] for m in page["models"] if m.get("flagship")}
+            == {m["key"] for m in models if m.get("flagship")}), "data.js is out of date: sem site build"
+    with open(os.path.join(root, "index.html"), encoding="utf-8") as f:
+        home = f.read()
+    assert "const DEF_CFG = new Set(CHARTS.latestCfgs(D.models));" in home
+    for name in ("index.html", os.path.join("trends", "index.html")):
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            seg = re.search(r'<div class="seg" id="t-front".*?</div>', f.read()).group(0)
+        assert re.search(r'data-v="front" aria-pressed="true"[^>]*>Flagship<', seg), name
+    for name in ("trends-view.js", os.path.join("trends", "index.html")):
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            assert "let flagOnly = !/(?:^|&)tf=all(?:&|$)/" in f.read(), name
+
+
+def test_the_time_charts_state_the_gap_only():
+    """The SEM-ECI time charts give the current gap and no delay: their lines start at the earliest model evaluated
+    here, so a "how long after proprietary" figure would measure the coverage. They have no footnote (the subtitle
+    says what the index is)."""
+    root = os.path.join(os.path.dirname(__file__), "..", "site")
+    for name in ("trends-view.js", os.path.join("trends", "index.html")):
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            src = f.read()
+        assert "after proprietary did" not in src and "fmtLag" not in src, name
+        assert 'getElementById("time-fn").textContent' not in src, name
+
+
+def test_the_scatter_card_has_no_subtitle_or_frontier_legend():
+    """The score-vs-cost / output-tokens card: a short title (the axis title gives the unit, per question), no
+    subtitle and no legend entry for the Pareto frontier (the line is named in the chart)."""
+    with open(os.path.join(os.path.dirname(__file__), "..", "site", "index.html"), encoding="utf-8") as f:
+        src = f.read()
+    assert 'id="chart-sub"' not in src and "Higher and further left is better" not in src
+    assert "the best score at or below each" not in src
+    assert '"Output tokens per question"' in src  # the axis title

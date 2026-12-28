@@ -7,7 +7,7 @@
 //    in its current state) and Download graph (PNG / SVG of a chart). A chart card (`card`: the leaderboard's
 //    ranking and cost-vs-score charts, Trends' SEM-ECI over time) is saved as the card shows it:
 //    its title and mark, subtitle, legends, chart and notes (cardImage). Other charts carry the chart's title and the
-//    LLM-jp logo with "simple-evals-mm · CC BY 4.0" at the bottom left.
+//    LLM-jp logo with "simple-evals-mm" at the bottom left.
 (function () {
   const BASE = new URL(".", document.currentScript.src).href;  // the site root (share.js lives there)
   const STATE_HASH = /^#[a-z]+=/;
@@ -25,6 +25,14 @@
     const hash = STATE_HASH.test(location.hash) ? "" : location.hash;
     const url = location.pathname + (kv.length ? "?" + kv.join("&") : "") + hash;
     if (url !== location.pathname + location.search + location.hash) history.replaceState(null, "", url);
+  }
+  // two scripts on one page (the Leaderboard and its SEM-ECI card) each write their own keys: a part is the "k=v" list
+  // of one script with the keys it owns; the query string is every part plus the keys of the first URL no part owns yet
+  const PARTS = {}, OWN = {}, INIT = stateString().split("&").filter(Boolean);
+  function writePart(name, kv, keys) {
+    PARTS[name] = kv; OWN[name] = keys;
+    const owned = new Set(Object.values(OWN).flat());
+    writeState([...Object.values(PARTS).flat(), ...INIT.filter(x => !owned.has(x.split("=")[0]))]);
   }
   const linkTo = id => location.origin + location.pathname + location.search + "#" + id;
 
@@ -101,7 +109,7 @@
     const logo = await toDataURL(BASE + "assets/llm-jp-logo.png");
     if (logo) { const im = document.createElementNS(NS, "image"); im.setAttribute("href", logo);
       im.setAttribute("x", 12); im.setAttribute("y", h + top + 8); im.setAttribute("width", 20); im.setAttribute("height", 20); out.appendChild(im); }
-    text(logo ? 38 : 12, h + top + 23, "simple-evals-mm · CC BY 4.0", 12, "start", 600);
+    text(logo ? 38 : 12, h + top + 23, "simple-evals-mm", 12, "start", 600);
     return { svg: new XMLSerializer().serializeToString(out), w, h: h + top + bottom };
   }
   // a chart card as one image, what the card shows (WYSIWYG): its parts marked data-x in page order, drawn with their
@@ -255,5 +263,5 @@
     return b;
   }
 
-  window.SHARE = { stateString, writeState, anchors, bar, copy, linkTo, pngBlob, svgBlob };
+  window.SHARE = { stateString, writeState, writePart, anchors, bar, copy, linkTo, pngBlob, svgBlob };
 })();
