@@ -7,7 +7,7 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
-- Site: All results has a Benchmarks picker (presets: All, Same as Overall, Default, Japanese, English, Multimodal, Text
+- Site: All results is renamed "Results by benchmark" and has a Benchmarks picker (presets: All, Same as Overall, Default, Japanese, English, Multimodal, Text
   only, or any set) in place of the category pulldown; the chosen rows are kept in the link (`mset=` / `mtasks=`; old
   `mcat=` links still open).
 - Model preset for `Amazon-FMR/Ergo` (Amazon Ergo 1.0, MXFP4 release, served on vLLM 0.36, text only): family `ergo`, the

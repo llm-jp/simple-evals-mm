@@ -48,7 +48,7 @@ Before merging results into a report, also check that the **settings** you mean 
 model setting and dataset (`site/leaderboard.yaml` is the public one: site texts, task metadata, score aggregates and
 model rows; a row has one or more settings, the lowest effort first, and the page's Configs filter lists them
 all). A model row with `superseded_by: <model key>` is an older version of that row: the Leaderboard pages (ranking,
-charts, table, All results) leave it out of the default Configs selection ("Older versions hidden by default"; a
+charts, table, Results by benchmark) leave it out of the default Configs selection ("Older versions hidden by default"; a
 tick or the All preset shows it, and a shared link keeps it with `on=`), while Trends, Parity and the Leaderboard's
 "AI progress" card show every model.
 A row with `flagship: true` is the developer's top model of that line (proprietary / open-weight; text-only models a

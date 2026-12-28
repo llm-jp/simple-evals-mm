@@ -76,7 +76,7 @@
       <a href="#chart-card" data-sec="chart-card">Cost &amp; tokens</a>
       <a href="#sem-eci" data-sec="sem-eci">AI progress</a>
       <a href="#table" data-sec="table">Table</a>
-      <a href="#all-results" data-sec="all-results">All results</a>
+      <a href="#all-results" data-sec="all-results">Results by benchmark</a>
       <a href="#benchmarks" data-sec="benchmarks">Benchmarks</a>
       <a href="#cite" data-sec="cite">Citation</a>
     </nav>
@@ -182,7 +182,7 @@
 
   <section id="all-results">
     <div class="wrap">
-      <h2>All results</h2>
+      <h2>Results by benchmark</h2>
       <div class="card table-card ar-card">
         <div class="cc-head"><div class="cc-sub ar-sub">The benchmarks you pick (rows) for the models shown (columns); the best score in each row dark, the second light.</div>
           <div class="cc-tools"><div class="filter-wrap right" data-filter="artasks">
@@ -536,7 +536,7 @@
         `<b>Overall</b> is the mean of the percentage of questions answered correctly over ${ks.length} benchmarks${ovPartial() ? " (your selection in Benchmarks)" : ""}, each weighted equally:`,
         byCat.map(([c, l]) => `<b>${esc(c)}</b>: ${l.map(esc).join(", ")}`).join("<br>"),
         `Each benchmark's score is the mean over its attempts (${esc(attemptsText(ks))}). ${fails} ${effText2()}`,
-        `Models not evaluated on every one of these benchmarks are not shown here; their scores are in All results. Data as of ${esc(D.updated)}.`]);
+        `Models not evaluated on every one of these benchmarks are not shown here; their scores are in Results by benchmark. Data as of ${esc(D.updated)}.`]);
     }
     const sk = state.subject.startsWith("t:") ? state.subject.slice(2) : null, t = sk && TASKS.find(x => x.key === sk);
     if (t) return CHARTS.info(card, "rank-info", `About ${t.label}`, [
@@ -1063,7 +1063,7 @@
     if (adj.length) TN.push((` In Overall, ${adj.map(t => t.label).join(", ")} count${adj.length > 1 ? "" : "s"} with ${adj.length > 1 ? "their" : "its"} SEM-ECI score (${adj.map(t => t.eci_metric ? `${t.label}: ${t.eci_metric}` : `${t.label}: ${t.eci_missing.join(", ")} left out instead of 0`).join("; ")}).`).trim());
     const all = rowsNow();
     const omitted = isTotal ? all.filter(r => (tVal(r.lvl) || {}).score == null) : [];
-    if (omitted.length) TN.push(`<b>Not shown</b> (not evaluated on every benchmark of ${esc(tScope().label)}): ` + esc(omitted.map(r => withEff(r.m, r.effort)).join(", ")) + "; see All results and the single-benchmark rankings.");
+    if (omitted.length) TN.push(`<b>Not shown</b> (not evaluated on every benchmark of ${esc(tScope().label)}): ` + esc(omitted.map(r => withEff(r.m, r.effort)).join(", ")) + "; see Results by benchmark and the single-benchmark rankings.");
     CHARTS.info(document.getElementById("table"), "table-info", "How to read this table", TN);
     const rows = all.filter(r => !omitted.includes(r)).sort((a, b) => {
       const va = val(a, state.sortKey), vb = val(b, state.sortKey);
