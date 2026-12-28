@@ -135,7 +135,7 @@ def check_extra(extra: list[str]) -> None:
         raise ServeError(f"extra engine args set flags sem serve manages: {', '.join(bad)} (use the sem serve options)")
 
 
-def build_argv(engine: str, python: str, model: str, *, host: str, port: int, dp: int, tp: int, chat_template: str,
+def build_argv(engine: str, python: str, model: str, *, host: str, port: int, dp: int, tp: int, chat_template: str | None,
                deterministic: bool, server_args: dict, extra: list[str], batch: int = 1,
                revision: str | None = None) -> tuple[list[str], dict]:
     """(argv, environment variables set for the engine)."""
@@ -152,7 +152,9 @@ def build_argv(engine: str, python: str, model: str, *, host: str, port: int, dp
             raise ServeError("--omni: vllm-omni replicates a stage itself; use --dp 1 and pass "
                              "--stage-overrides '{\"0\": {\"num_replicas\": N, \"devices\": \"0,...,N-1\"}}' after --")
         argv = [os.path.join(os.path.dirname(python), cli), "serve", model, "--host", host, "--port", str(port),
-                "--data-parallel-size", str(dp), "--tensor-parallel-size", str(tp), "--chat-template", chat_template]
+                "--data-parallel-size", str(dp), "--tensor-parallel-size", str(tp)]
+        if chat_template is not None:  # None: --tokenizer-mode mistral (mistral_common renders the prompt)
+            argv += ["--chat-template", chat_template]
         if deterministic:
             env["VLLM_BATCH_INVARIANT"] = "1"
     elif engine == "hf":
@@ -176,6 +178,24 @@ def recorded_env(environ: dict) -> dict:
             if k.startswith(ENV_PREFIXES)}
 
 
+def mistral_tokenizer_mode(engine: str, extra: list[str]) -> bool:
+    """vLLM's `--tokenizer-mode mistral`: Mistral-format checkpoints (params.json, tekken.json) ship no Jinja template;
+    mistral_common renders the prompt, and vLLM then refuses chat_template / chat_template_kwargs in a request."""
+    if engine != "vllm":
+        return False
+    return "--tokenizer-mode=mistral" in extra or any(
+        a == "--tokenizer-mode" and i + 1 < len(extra) and extra[i + 1] == "mistral" for i, a in enumerate(extra))
+
+
+def mistral_renderer(snapshot: str | None, venv: str) -> dict:
+    """The chat_template record of the mistral tokenizer mode: the tokenizer file mistral_common renders from (its
+    sha256) and the mistral_common version of the engine venv."""
+    tok = os.path.join(snapshot, "tekken.json") if snapshot else None
+    return {"source": "mistral_common (tekken.json; --tokenizer-mode mistral)",
+            "sha256": stack.sha256_file(tok) if tok and os.path.isfile(tok) else None,
+            "renderer": stack.package_versions(stack.site_packages(venv), ("mistral_common",))}
+
+
 # ---------------------------------------------------------------- manifest
 def build_manifest(args, *, venv: str, run_hardware=subprocess.run, cache: str | None = None) -> tuple[dict, dict]:
     """(manifest without served / probe, launch context {argv, env, chat_template_path, overlay, problems})."""
@@ -194,24 +214,34 @@ def build_manifest(args, *, venv: str, run_hardware=subprocess.run, cache: str |
     model = stack.model_identity(args.model, cache=cache)
     if not model.get("found"):
         problems.append(f"model {args.model}: {model.get('note')}")
-    # chat template: always explicit
-    if args.chat_template:
-        with open(args.chat_template, encoding="utf-8") as f:
-            tpl_text, tpl_source = f.read(), "--chat-template"
-    else:
-        tpl_text, tpl_source = stack.default_chat_template(model.get("path"))
-        if tpl_text is None:
-            problems.append(f"model {args.model}: no chat template in the snapshot (chat_template.jinja / "
-                            "tokenizer_config.json); pass --chat-template FILE")
-    import hashlib
-
-    tpl = {"source": tpl_source, "sha256": hashlib.sha256(tpl_text.encode("utf-8")).hexdigest() if tpl_text else None}
-    server_args = parse_server_args(args.model_arg)
     extra = list(args.extra or [])
     check_extra(extra)
+    # chat template: always explicit, except under vLLM's mistral tokenizer mode, where mistral_common renders the
+    # prompt from the snapshot's tekken.json (recorded in its place)
+    if mistral_tokenizer_mode(engine, extra):
+        tpl_text = None
+        tpl = mistral_renderer(model.get("path"), venv)
+        if args.chat_template:
+            problems.append("--tokenizer-mode mistral: vLLM renders the prompt with mistral_common (tekken.json) "
+                            "and does not use --chat-template")
+        if tpl["sha256"] is None:
+            problems.append(f"model {args.model}: --tokenizer-mode mistral needs tekken.json in the snapshot")
+    else:
+        if args.chat_template:
+            with open(args.chat_template, encoding="utf-8") as f:
+                tpl_text, tpl_source = f.read(), "--chat-template"
+        else:
+            tpl_text, tpl_source = stack.default_chat_template(model.get("path"))
+            if tpl_text is None:
+                problems.append(f"model {args.model}: no chat template in the snapshot (chat_template.jinja / "
+                                "tokenizer_config.json); pass --chat-template FILE")
+        import hashlib
+
+        tpl = {"source": tpl_source, "sha256": hashlib.sha256(tpl_text.encode("utf-8")).hexdigest() if tpl_text else None}
+    server_args = parse_server_args(args.model_arg)
     port = args.port or DEFAULT_PORTS[engine]
     host = args.host
-    tpl_path = "<chat-template>"
+    tpl_path = "<chat-template>" if tpl_text is not None else None
     venv_bin = os.path.dirname(os.path.abspath(python))  # <venv>/bin, or <venv>/.venv/bin (stack.venv_python)
     argv, env = build_argv(engine, python, args.model, host=host, port=port, dp=args.dp, tp=args.tp,
                            chat_template=tpl_path, deterministic=args.deterministic, server_args=server_args,
@@ -611,13 +641,14 @@ def cmd_serve(args) -> int:
     path = manifest_path(args, ident)
     side = path.removesuffix(".json")
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    tpl_file = side + ".chat_template.jinja"
-    with open(tpl_file, "w", encoding="utf-8") as f:
-        f.write(ctx["chat_template_text"])
+    tpl_file = side + ".chat_template.jinja" if ctx["chat_template_text"] is not None else None
+    if tpl_file:
+        with open(tpl_file, "w", encoding="utf-8") as f:
+            f.write(ctx["chat_template_text"])
     ctx["argv"] = [tpl_file if a == "<chat-template>" else a for a in ctx["argv"]]
     ctx["overlay"] = stack.write_overlay(side + ".overlay", ctx["patches"])
     rt = manifest["runtime"]
-    rt.update(manifest_path=os.path.abspath(path), chat_template_path=os.path.abspath(tpl_file),
+    rt.update(manifest_path=os.path.abspath(path), chat_template_path=os.path.abspath(tpl_file) if tpl_file else None,
               overlay=ctx["overlay"], log=os.path.abspath(args.log or side + ".log"))
     print(f"[serve] {args.engine} {args.model} on port {rt['port']} (log {rt['log']}); waiting for health...", flush=True)
 

@@ -32,7 +32,10 @@ without installing it. vllm-omni, when the vLLM venv has it, is RECORD-verified 
 `vllm-omni serve`).
 
 **Chat template.** Always passed explicitly: by default the model snapshot's own template, so the engine never picks
-a built-in one; `--chat-template FILE` overrides it.
+a built-in one; `--chat-template FILE` overrides it. The exception is vLLM's `--tokenizer-mode mistral` (Mistral-format checkpoints:
+`params.json` and `tekken.json`, no Jinja template): `mistral_common` renders the prompt, so no template is passed
+(`--chat-template` is refused), and the manifest records `tekken.json`'s sha256 and the `mistral_common` version in
+its place.
 
 **Probe.** After start-up and after every restart, the probe conversation is rendered by the server. After a restart,
 a different probe, served model or engine identity is fatal: the server is stopped and the reason recorded. The probe
