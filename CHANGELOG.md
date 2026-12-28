@@ -7,6 +7,8 @@ version does not decide whether two results are comparable: `sem jobs compare` d
 
 ## Unreleased
 
+- Model preset for `Amazon-FMR/Ergo` (Amazon Ergo 1.0, MXFP4 release, served on vLLM 0.36, text only): family `ergo`, the
+  card's sampling (temperature 1.0, top_p 0.99), `--effort` high / none (`enable_thinking`, default high).
 - Model preset for `mistralai/NemoChonk-Flash-422B-A24B-Preview` (Mistral 5 Flash, served on a vLLM nightly): family
   `mistral-5`, the card's sampling (temperature 1.0, top_p 1.0, min_p 0.005), `--effort` low / high / max (the request's
   `reasoning_effort`, default high).
