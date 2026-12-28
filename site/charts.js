@@ -18,11 +18,13 @@
   // `apply` fades every [data-org] element of `roots()` that is not highlighted and syncs the legends; `onPick`, if
   // set, runs after a click on the legend (e.g. to put the picked organizations in the URL)
   function highlight(roots) {
-    const h = { picked: new Set(), hovered: null, model: null };
+    // picked / hovered: organizations (the legend); model: the model under the pointer; models: the models chosen
+    // in "Highlight models" (they keep their colour, the others fade)
+    const h = { picked: new Set(), hovered: null, model: null, models: new Set() };
     h.apply = () => {
       const on = h.hovered ? new Set([...h.picked, h.hovered]) : h.picked;
       for (const r of roots()) r.querySelectorAll("[data-org]").forEach(e => e.classList.toggle("faded",
-        h.model ? e.dataset.model !== h.model : on.size > 0 && !on.has(e.dataset.org)));
+        h.model ? e.dataset.model !== h.model : on.size > 0 ? !on.has(e.dataset.org) : h.models.size > 0 && !h.models.has(e.dataset.model)));
       document.querySelectorAll(".org-legend .org-btn").forEach(b => {
         b.setAttribute("aria-pressed", String(h.picked.has(b.dataset.org)));
         b.classList.toggle("dim", on.size > 0 && !on.has(b.dataset.org));
@@ -122,11 +124,18 @@
   // ([data-filter="cfg"]) shows the one selection `sel` (a Set of "model key:level id", changed in place); `models`
   // (data.js models) are listed in the given order; `onChange(wrap)` after a change. Returns { render }
   const CHEV = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-left:2px" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
-  function cfgFilter(wraps, models, sel, onChange) {
+  // opts.latest: models with `superseded_by` (an older version of another row) are left out of the default selection
+  // (`latestCfgs`), the "Latest" preset and the type / size presets; "All" and a tick still show them
+  // size bands of open-weight models by total parameters (data.js params_b, from the spec's params): the Configs presets
+  // and the Trends page's "by size" chart; a proprietary model has no band (its size is not published)
+  const BANDS = [["s", "\u2264 10B", "at most 10B"], ["m", "10\u201340B", "more than 10B and at most 40B"], ["l", "> 40B", "more than 40B"]];
+  const band = m => m.type === "proprietary" || m.params_b == null ? null : m.params_b <= 10 ? "s" : m.params_b <= 40 ? "m" : "l";
+  function cfgFilter(wraps, models, sel, onChange, opts = {}) {
+    const older = m => !!(opts.latest && m.superseded_by);
     const cfgs = m => levels(m).slice().reverse().map(([c, l]) => [c, l.label]);  // the highest first
     const all = models.flatMap(m => cfgs(m).map(([c]) => m.key + ":" + c)), on = (m, c) => sel.has(m.key + ":" + c);
     const list = models.map(m => `<div class="mrow" data-k="${esc(m.key)}">
-        <label class="head"><input type="checkbox">${logoHTML(m)}<span>${esc(m.name)}</span>${m.params_b != null ? `<span class="psize" title="total parameters">${m.params_b >= 1000 ? (m.params_b / 1000).toFixed(1) + "T" : Math.round(m.params_b) + "B"}</span>` : ""}<span class="cnt"></span></label>
+        <label class="head"><input type="checkbox">${logoHTML(m)}<span>${esc(m.name)}</span>${older(m) ? `<span class="older" title="superseded by ${esc((models.find(x => x.key === m.superseded_by) || {}).name || m.superseded_by)}">older version</span>` : ""}${m.params_b != null ? `<span class="psize" title="total parameters">${m.params_b >= 1000 ? (m.params_b / 1000).toFixed(1) + "T" : Math.round(m.params_b) + "B"}</span>` : ""}<span class="cnt"></span></label>
         <div class="chips">${cfgs(m).map(([c, lab]) => `<button class="chip" data-c="${esc(c)}">${esc(lab)}</button>`).join("")}</div>
       </div>`).join("");
     const byKey = k => models.find(x => x.key === k);
@@ -144,9 +153,12 @@
     }
     for (const w of wraps) {
       w.innerHTML = `<button class="filter-btn" aria-expanded="false">Configs ${CHEV}</button><div class="panel" hidden><div class="presets">`
+        + (opts.latest ? `<button data-preset="latest" title="Every model except older versions of a model shown">Latest</button>` : "")
+        + (opts.flagship ? `<button data-preset="flagship" title="Each organisation's current flagship model">Flagship</button>` : "")
         + `<button data-preset="all">All</button><button data-preset="proprietary">Proprietary</button><button data-preset="open">Open-weight</button>`
-        + `<button data-preset="small" title="Open-weight models with at most 100B total parameters">&le; 100B</button><button data-preset="none">None</button>`
-        + `</div><div class="model-list">${list}</div></div>`;
+        + BANDS.map(([k, lab, tip]) => `<button data-preset="band:${k}" title="Open-weight models with ${tip} total parameters">${lab}</button>`).join("")
+        + `<button data-preset="none">None</button>`
+        + `</div>${opts.latest && models.some(older) ? `<p class="panel-note">Older versions hidden by default; tick one to show it.</p>` : ""}<div class="model-list">${list}</div></div>`;
       const done = () => { render(); onChange(w); };
       w.querySelector(".model-list").addEventListener("change", e => {
         const row = e.target.closest(".mrow"); if (!row) return;
@@ -162,7 +174,7 @@
       });
       w.querySelector(".presets").addEventListener("click", e => {
         const pr = e.target.dataset.preset; if (!pr) return;
-        const keep = m => pr === "all" || m.type === pr || (pr === "small" && m.params_b != null && m.params_b <= 100);
+        const keep = m => pr === "all" || (!older(m) && (pr === "latest" || (pr === "flagship" && m.flagship) || m.type === pr || (pr.startsWith("band:") && band(m) === pr.slice(5))));
         sel.clear(); models.filter(keep).forEach(m => cfgs(m).forEach(([c]) => sel.add(m.key + ":" + c)));
         done();
       });
@@ -170,12 +182,39 @@
     render();
     return { render, all };
   }
-  // the site's mark (logo + "simple-evals-mm · CC BY 4.0") inside a chart, its right end at (xr, y): part of the
+  // "Highlight models" (the leaderboard, Trends): a checklist of models; the chosen ones (`sel`, a Set of model keys,
+  // changed in place) keep their colour and names on the charts, the others fade. At most HL_MAX; `onChange(wrap)`
+  const HL_MAX = 6;
+  function modelPicker(wraps, models, sel, onChange) {
+    const list = models.map(m => `<label class="mrow hl-row" data-k="${esc(m.key)}"><span class="head"><input type="checkbox">${logoHTML(m)}<span>${esc(m.name)}</span></span></label>`).join("");
+    function render() {
+      for (const w of wraps) {
+        w.querySelectorAll(".hl-row").forEach(r => { const cb = r.querySelector("input"); cb.checked = sel.has(r.dataset.k);
+          cb.disabled = !cb.checked && sel.size >= HL_MAX; });
+        const b = w.querySelector(".filter-btn");
+        b.innerHTML = (sel.size ? `Highlight (${sel.size})` : "Highlight models") + " " + CHEV;
+        b.classList.toggle("on", sel.size > 0);
+      }
+    }
+    for (const w of wraps) {
+      w.innerHTML = `<button class="filter-btn" aria-expanded="false" title="Keep a few models in colour; the others fade">Highlight models ${CHEV}</button><div class="panel" hidden>`
+        + `<div class="presets"><button data-preset="llmjp">LLM-jp</button><button data-preset="none">Clear</button></div>`
+        + `<p class="panel-note">Up to ${HL_MAX} models keep their colour and names on the charts; the others fade.</p><div class="model-list">${list}</div></div>`;
+      const done = () => { render(); onChange(w); };
+      w.querySelector(".model-list").addEventListener("change", e => { const r = e.target.closest(".hl-row"); if (!r) return;
+        e.target.checked ? sel.add(r.dataset.k) : sel.delete(r.dataset.k); done(); });
+      w.querySelector(".presets").addEventListener("click", e => { const pr = e.target.dataset.preset; if (!pr) return;
+        sel.clear(); if (pr === "llmjp") models.filter(m => m.logo === "llmjp").slice(0, HL_MAX).forEach(m => sel.add(m.key)); done(); });
+    }
+    render();
+    return { render };
+  }
+  // the site's mark (logo + "simple-evals-mm") inside a chart, its right end at (xr, y): part of the
   // chart, so the card's title has the whole width and a downloaded image carries the mark
   function mark(parent, xr, y, href) {
     const g = document.createElementNS(NS, "g"); g.setAttribute("class", "chart-mark"); g.setAttribute("aria-hidden", "true");
     const t = document.createElementNS(NS, "text"); t.setAttribute("x", xr); t.setAttribute("y", y); t.setAttribute("text-anchor", "end");
-    t.textContent = "simple-evals-mm · CC BY 4.0"; g.appendChild(t); parent.appendChild(g);
+    t.textContent = "simple-evals-mm"; g.appendChild(t); parent.appendChild(g);
     const im = document.createElementNS(NS, "image"), s = 15;
     im.setAttribute("href", href); im.setAttribute("width", s); im.setAttribute("height", s);
     im.setAttribute("x", xr - t.getComputedTextLength() - 5 - s); im.setAttribute("y", y - s + 3); g.appendChild(im);
@@ -197,5 +236,44 @@
     + (fp.length && xEnd != null ? `H${xEnd.toFixed(1)}` : "");
   // the organizations of a list of items ({dev, logo} or {m: {dev, logo}}), first appearance first
   const orgsOf = items => { const out = []; for (const it of items) { const o = it.m || it; if (!out.some(x => x.dev === o.dev)) out.push({ dev: o.dev, logo: o.logo }); } return out; };
-  window.CHARTS = { ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, mark, frontier, stepPath };
+  // the default Configs selection with opts.latest: every effort level of every model without `superseded_by`
+  const latestCfgs = models => models.filter(m => !m.superseded_by).flatMap(m => levels(m).map(([c]) => m.key + ":" + c));
+  // the one-line description of SEM-ECI under a chart's title (time chart, Trends, the Ranking card on SEM-ECI), as
+  // Artificial Analysis' "Progress Index ... is an item response theory estimate of general capability across ...":
+  // `ix` an index of trends.js, `key` all / multimodal / text, `docs` the URL of the method, `best` the effort clause
+  function eciSub(ix, key, docs, best = true) {
+    const n = (ix.benchmarks || []).length;
+    const across = key === "multimodal" ? `the questions with images of ${n} benchmarks`
+      : key === "text" ? `the questions without images of ${n} benchmarks` : `the ${n} default benchmarks`;
+    return `Capability index (<a href="${docs}">SEM-ECI</a>): an item response theory estimate of general capability across ${across} (GPT-6 Astra (max) = 150, Qwen3.5-9B = 100)` + (best ? " · Highest-scoring effort level shown" : "");
+  }
+  // an expandable explanation at the bottom of a card (as Artificial Analysis' "(i) How ... is calculated  +"):
+  // created once per id (it keeps its open state across redraws), the title and paragraphs replaced on each call
+  function info(card, id, title, paras) {
+    let d = document.getElementById(id);
+    if (!d) {
+      d = document.createElement("details"); d.className = "info-x"; d.id = id;
+      d.innerHTML = `<summary><svg class="ix-i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".9" fill="currentColor"/></svg><span class="ix-t"></span><span class="ix-p" aria-hidden="true"></span></summary><div class="ix-body"></div>`;
+      card.appendChild(d);
+    }
+    d.querySelector(".ix-t").textContent = title;
+    d.querySelector(".ix-body").innerHTML = paras.filter(Boolean).map(p => `<p>${p}</p>`).join("");
+    return d;
+  }
+  // the method of SEM-ECI in a few sentences (the time charts' and the SEM-ECI ranking's expander)
+  function eciHow(ix, docs, updated) {
+    const n = (ix.benchmarks || []).length, q = (ix.n_questions || 0).toLocaleString("en-US");
+    return [
+      `The capability index (SEM-ECI) puts every model on one scale, as Epoch AI's Capabilities Index does. It is fitted with item response theory on the ${q} questions of the ${n} default benchmarks: each question gets a difficulty and a discrimination (how well it separates the models), each model a capability, all estimated together from which model answered which question correctly.`,
+      `Unlike a mean of scores, saturated benchmarks do not squeeze the differences together, and a model that was not run on every benchmark still gets a value from the questions it answered. The scale is fixed by two anchors: GPT-6 Astra (max) = 150 and Qwen3.5-9B = 100.`,
+      `Text-only models are estimated from the questions without images. The lines are the running best of the proprietary and of the open-weight models by release date; the gap at the right end is between the two.`,
+      `Full method, with the 90% intervals: <a href="${docs}">SEM-ECI in the docs</a>. Data as of ${updated}.`];
+  }
+  // a model's size for tooltips: "552B (8–16B active)", "27B", or "" when not published (proprietary models)
+  function paramsText(m) {
+    const p = m && m.params; if (!p || !p.total) return "";
+    const fmt = v => /^[\d.]+$/.test(v) && +v >= 1000 ? `${+(+v / 1000).toFixed(2)}T` : `${v}B`;  // 2800 -> 2.8T
+    return p.active && p.active !== p.total ? `${fmt(p.total)} (${fmt(p.active)} active)` : fmt(p.total);
+  }
+  window.CHARTS = { info, eciHow, paramsText, BANDS, band, eciSub, ORG, dot, highlight, orgLegend, orgsOf, labels, levels, logoHTML, panels, cfgFilter, latestCfgs, modelPicker, mark, frontier, stepPath };
 })();

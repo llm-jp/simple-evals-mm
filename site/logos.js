@@ -45,3 +45,10 @@ window.LB_LOGOS = {
 };
 // an organization's colour: {fill, text}
 window.LB_ORG = logo => window.LB_LOGOS.orgColors[logo] || window.LB_LOGOS.orgColors._fallback;
+// raster logo paths are relative to the site root (where logos.js lives): make them absolute, so pages in a
+// subdirectory (Trends, Parity) show them too
+(function () {
+  const s = document.currentScript, base = s ? new URL(".", s.src).href : "";
+  const im = window.LB_LOGOS.images;
+  if (base) for (const k in im) im[k] = new URL(im[k], base).href;
+})();
