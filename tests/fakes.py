@@ -28,6 +28,7 @@ class FakeSampler:
         self.spec = registry.resolve(slug, preset="none")
         self.slug = slug
         self.reply, self.fail, self.calls, self.endpoint, self.seeds = reply, fail or {}, [], endpoint, []
+        self.tools = []  # the tools argument of each call
 
     def prepare(self):
         pass
@@ -38,6 +39,7 @@ class FakeSampler:
     def __call__(self, messages, tools=None, seed=None):
         self.calls.append(messages)
         self.seeds.append(seed)
+        self.tools.append(tools)
         text = messages[-1].text
         for key, exc in self.fail.items():
             if key in text:
