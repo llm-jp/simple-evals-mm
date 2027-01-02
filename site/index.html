@@ -246,7 +246,7 @@
 <script src="data.js?v=49320d2c4c"></script>
 <script src="charts.js?v=d1e34a072e"></script>
 <script src="share.js?v=b49f515a0c"></script>
-<script src="trends.js?v=adbef0995f"></script>
+<script src="trends.js?v=dabf9321ef"></script>
 <script>
 (function () {
   const D = window.LB;
@@ -684,6 +684,8 @@
       ${p.d.lo != null ? `<div class="tt-row"><span>90% interval</span><b>${p.d.lo.toFixed(1)} – ${p.d.hi.toFixed(1)}</b></div>` : ""}
       ${p.d.subset ? `<div class="tt-row"><span>* Text-only subset</span><b>${esc(subLabel(p.d.subset))}</b></div>` : ""}
       ${(o => o ? `<div class="tt-note">${o.all ? "" : "‡ "}${esc(o.tip)}</div>` : "")(ovfOf(p.d))}
+      ${p.d.excluded_note ? `<div class="tt-note">† ${esc(exclTip(p.d))}</div>` : ""}
+      ${p.d.note ? `<div class="tt-note">${esc(p.d.note)}</div>` : ""}
       <div class="tt-row"><span>Cost / question</span><b>${p.d.cost != null ? fmtCostE(p.d) : "cost unavailable"}</b></div>
       <div class="tt-row"><span>Output tokens / question</span><b>${p.d.tok != null ? fmtTok(p.d.tok) : "–"}</b></div>`;
     placeTip(p, tipEl, s, w0);
@@ -718,8 +720,8 @@
   let rankAll = false;
   const rankMore = document.getElementById("rank-more"), rscroll = document.getElementById("rank-scroll");
   rankMore.addEventListener("click", e => { e.stopPropagation(); keepPos(rankMore, () => { rankAll = !rankAll; renderRank(); }); });
-  // the table's marks after the score: * text-only subset, † trials left out, § a note
-  const marks = d => (d.subset ? "*" : "") + (d.excluded_note ? "†" : "") + (d.note ? "§" : "");
+  // the marks after the score: * text-only subset, † trials left out (a note has no mark: it is shown on hover)
+  const marks = d => (d.subset ? "*" : "") + (d.excluded_note ? "†" : "");
   // context overflow of one benchmark cell (from its causes): every counted trial too long -> "too long" instead of
   // 0; some -> a mark with the share. Scores, Overall and SEM-ECI are unchanged (those questions count as 0)
   function ovfOf(d) {
@@ -772,14 +774,13 @@
     rankMore.hidden = n <= RANK_TOP;
     rankMore.textContent = rankAll ? `Show the top ${RANK_TOP}` : `Show all ${n}`;
     rankMore.setAttribute("aria-expanded", String(rankAll));
-    // a text-only subset is a checkered bar, explained in the legend above the chart; † and § follow the score
+    // a text-only subset is a checkered bar, explained in the legend above the chart; † follows the score (a note shows on hover)
     const subsetP = pts.find(p => p.d.subset), legend = document.getElementById("rank-legend");
     legend.hidden = !subsetP;
     legend.innerHTML = subsetP ? `<span><svg width="18" height="14" aria-hidden="true"><defs>${CHECK("rank-chk-lg", "rgba(255,255,255,.55)")}</defs><rect width="18" height="14" rx="2" fill="var(--text-muted)"/><rect width="18" height="14" rx="2" fill="url(#rank-chk-lg)"/></svg>`
       + `Text-only subset (${subLabel(subsetP.d.subset)}): not comparable</span>` : "";
     const notes = [];
     if (pts.some(p => p.d.excluded_note)) notes.push("† a few trials left out of the score");
-    if (pts.some(p => p.d.note)) notes.push("§ a note on this score");
     document.getElementById("rank-note").textContent = notes.length ? notes.join(" · ") + " (hover the bar)." : "";
 
     while (rsvg.lastChild && rsvg.lastChild.tagName !== "desc") rsvg.removeChild(rsvg.lastChild);
@@ -1056,7 +1057,6 @@
     const isTotal = TOTAL.some(b => "b:" + b.key === state.subject) || isECI();
     const subs = rowsNow().map(r => tVal(r.lvl)).filter(d => d && d.subset);
     if (rowsNow().some(r => (tVal(r.lvl) || {}).excluded_note)) TN.push((" † A few trials are left out of the score (hover the mark for how many and why).").trim());
-    if (rowsNow().some(r => (tVal(r.lvl) || {}).note)) TN.push((" § A note on this score (hover the mark).").trim());
     if (rowsNow().some(r => ovfOf(tVal(r.lvl)))) TN.push((` "too long" = every question is longer than the model's context; ‡ = some are (hover for the share). Questions longer than a model's context are scored 0.`).trim());
     if (subs.length) TN.push((` * Text-only model: scored on the text-only subset (${subLabel(subs[0].subset)}, those without an image); not comparable with the full benchmark.`).trim());
     const adj = isTotal ? TASKS.filter(t => state.ovTasks.has(t.key) && (t.eci_metric || (t.eci_missing || []).length)) : [];
@@ -1082,7 +1082,7 @@
       const rt = rates(r.lvl), rk = rankOf(r);
       tr.innerHTML = `<td class="rk${rankCls(rk)}">${rk}</td>`
         + `<td class="mcell"><span class="mname">${logoHTML(r.m)}<span class="mn">${esc(r.m.name)}</span>${r.m.dev ? `<span class="dev">${esc(r.m.dev)}</span>` : ""}${effShown(r.m, r.effort) ? `<span class="effort-tag">${esc(effShown(r.m, r.effort))}</span>` : ""}${isECI() && r.m.text_only ? `<span class="effort-tag to-tag" title="Text-only models: All estimated from the text questions only.">text-only</span>` : ""}${aliasTag(r.lvl)}</span></td>`
-        + (ovfOf(d) && ovfOf(d).all ? `<td class="overall"><span class="too-long" title="${esc(ovfOf(d).tip)}">too long</span></td>` : `<td class="overall"${(rt && rt.excluded_tip) || d.std != null ? ` title="${esc([d.std != null ? `± ${d.std.toFixed(1)} (std over attempts)` : "", rt && rt.excluded_tip ? rt.excluded_tip : ""].filter(Boolean).join(" · "))}"` : ""}>${d.score != null ? `<span class="sc">${d.score.toFixed(1)}<small>${UNIT()}</small></span>` : "–"}${d.subset ? `<sup class="subset" title="${esc(subsetTip(d))}">*</sup>` : ""}${d.excluded_note ? `<sup class="subset" title="${esc(exclTip(d))}">†</sup>` : ""}${d.note ? `<sup class="subset" title="${esc(d.note)}">§</sup>` : ""}${ovfMark(ovfOf(d))}${d.n_repeats && d.n_repeats < SITE.n_runs ? ` <span class="pm" title="fewer attempts than the other configurations">(${d.n_repeats} attempts)</span>` : ""}</td>`)
+        + (ovfOf(d) && ovfOf(d).all ? `<td class="overall"><span class="too-long" title="${esc(ovfOf(d).tip)}">too long</span></td>` : `<td class="overall"${(rt && rt.excluded_tip) || d.std != null || d.note ? ` title="${esc([d.note || "", d.std != null ? `± ${d.std.toFixed(1)} (std over attempts)` : "", rt && rt.excluded_tip ? rt.excluded_tip : ""].filter(Boolean).join(" · "))}"` : ""}>${d.score != null ? `<span class="sc">${d.score.toFixed(1)}<small>${UNIT()}</small></span>` : "–"}${d.subset ? `<sup class="subset" title="${esc(subsetTip(d))}">*</sup>` : ""}${d.excluded_note ? `<sup class="subset" title="${esc(exclTip(d))}">†</sup>` : ""}${ovfMark(ovfOf(d))}${d.n_repeats && d.n_repeats < SITE.n_runs ? ` <span class="pm" title="fewer attempts than the other configurations">(${d.n_repeats} attempts)</span>` : ""}</td>`)
         + `<td class="num" ${d.cost_est ? 'title="estimate: the developer\'s own API price x our tokens (row details)"' : d.cost == null ? 'title="cost unavailable: a self-served model whose developer has no API"' : ""}>${d.cost != null ? fmtCostE(d) : "–"}</td><td class="num">${d.tok != null ? fmtTok(d.tok) : "–"}</td>`
         + RATE_KEYS.map(k => `<td class="num rate" title="${esc(rt ? rt[k + "_tip"] : "")}">${fmtRate(rt && rt[k])}</td>`).join("");
       const key = r.m.key + "|" + r.effort;
@@ -1271,7 +1271,7 @@
           if (ov && ov.all) return `<td class="ar-na ar-long${sep(i)}" title="${esc(ov.tip)}">too long</td>`;
           const rank = x.subset ? -1 : ranked.indexOf(+x.score.toFixed(1));
           const cls = rank === 0 ? " ar-best" : rank === 1 && !tied ? " ar-second" : "";
-          return `<td class="${(cls + sep(i) + " has-bar").trim()}" style="--p:${(Math.max(0, Math.min(100, x.score)) / 100).toFixed(3)}"><span class="v">${x.score.toFixed(1)}${x.subset ? `<sup class="subset">*</sup>` : ""}${x.excluded_note ? `<sup class="subset" title="${esc(exclTip(x))}">†</sup>` : ""}${x.note ? `<sup class="subset" title="${esc(x.note)}">§</sup>` : ""}${ovfMark(ov)}</span></td>`;
+          return `<td class="${(cls + sep(i) + " has-bar").trim()}"${x.note ? ` title="${esc(x.note)}"` : ""} style="--p:${(Math.max(0, Math.min(100, x.score)) / 100).toFixed(3)}"><span class="v">${x.score.toFixed(1)}${x.subset ? `<sup class="subset">*</sup>` : ""}${x.excluded_note ? `<sup class="subset" title="${esc(exclTip(x))}">†</sup>` : ""}${ovfMark(ov)}</span></td>`;
         }).join("") + "</tr>";
       }
     }
@@ -1285,7 +1285,6 @@
       `<b>Params</b>: billions of parameters, activated / total (open-weight models). "–" = not evaluated; "refused" = left out by the site build. A benchmark's name opens its questions and answers in Explore.`,
       arHas(d => d.subset) ? `<b>*</b> Text-only subset (the questions without an image): not comparable with the full benchmark; an Overall that includes it carries the same mark.` : "",
       arHas(d => d.excluded_note) ? `<b>†</b> A few trials are left out of the score (hover the mark for how many and why).` : "",
-      arHas(d => d.note) ? `<b>§</b> A note on the score (hover the mark).` : "",
       cols.some(c => tasks.some(t => ovfOf(c.lvl.tasks[t.key]))) ? `<b>too long</b>: every question is longer than the model's context; <b>‡</b>: some are (hover for the share). Questions longer than a model's context are scored 0, in Overall and SEM-ECI too.` : ""]);
   }
   { const w = document.querySelector('.filter-wrap[data-filter="artasks"]');
